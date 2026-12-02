@@ -9,6 +9,14 @@
   $help = collect($types)->map(fn ($t) => $t[3]);
 @endphp
 
+@if ($errors->any())
+  <div class="msg err su-errors" role="alert" id="su-errors">
+    <b>{{ __('Ton compte n’est pas encore créé :') }}</b>
+    @foreach ($errors->all() as $e)<div>• {{ $e }}</div>@endforeach
+    @if ($credentials)<div class="su-err-note">{{ __('Pour ta sécurité, retape ton mot de passe.') }}</div>@endif
+  </div>
+@endif
+
 @foreach ($types as $k => $t)
   <p class="sfhelp" data-types="{{ $k }}" hidden><b>{{ $t[4] }} {{ __($t[1]) }}</b> · {{ __('Avec ce compte :') }} {{ __($t[3]) }}</p>
 @endforeach
@@ -109,5 +117,6 @@
   <span>{{ __('J’accepte les') }} <a href="{{ route('terms') }}" target="_blank">{{ __('conditions d’utilisation') }}</a> {{ __('et la') }} <a href="{{ route('privacy') }}" target="_blank">{{ __('politique de confidentialité') }}</a>.</span></label>
 
 @if ($errors->any())
-  <div class="msg err" role="alert">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
+  {{-- rappel près du bouton (le message complet est en haut de l'étape) --}}
+  <p class="field-error">{{ __('Corrige le point signalé en haut du formulaire, puis réessaie.') }}</p>
 @endif

@@ -209,3 +209,9 @@ body.webapp .dcswitch a { white-space: nowrap; padding: 8px 13px; }
 @media (max-width: 520px) { .aic-promo .btn { display: none; } .aic-head h1 { font-size: 21px; } }
 body.webapp .aic-form textarea, body.webapp .aic-form textarea:focus, body.webapp .aic-form textarea:focus-visible { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; border-radius: 0 !important; }
 body.webapp .aic-form:focus-within { border-color: #16A34A; box-shadow: 0 0 0 3px #16A34A22; }
+
+/* Inscription : erreurs bien visibles en haut de l'étape « Ton profil » */
+body .msg.err.su-errors, body.webapp .msg.err.su-errors { margin: 4px 0 16px !important; padding: 14px 16px; border-radius: 12px; background: #FEF2F2 !important; border: 1px solid #FCA5A5 !important; color: #991B1B !important; font-size: 15px; line-height: 1.45; box-shadow: none !important; }
+.su-errors b { display: block; margin-bottom: 4px; color: #991B1B; }
+body .su-errors:focus, body .su-errors:focus-visible { outline: 2px solid #DC2626 !important; outline-offset: 2px; box-shadow: none !important; }
+.su-err-note { margin-top: 6px; font-weight: 700; }
