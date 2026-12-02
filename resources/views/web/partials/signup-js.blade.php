@@ -36,5 +36,11 @@
   form.querySelectorAll('[name=type]').forEach(function (r) { r.addEventListener('change', function () { if (form.querySelector('[data-step="2"]')) setTimeout(function () { show(2); }, 180); }); });
   sync();
   show(parseInt(form.dataset.start || '1', 10), true);
+  // Après un refus du serveur : on amène le message d'erreur sous les yeux du visiteur
+  var errBox = document.getElementById('su-errors');
+  if (errBox && errBox.offsetParent !== null) {
+    setTimeout(function () { errBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120);
+    var pw = form.querySelector('#password'); if (pw) pw.setAttribute('aria-invalid', 'true');
+  }
 })();
 </script>
