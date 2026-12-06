@@ -30,6 +30,7 @@
           <h1 style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">{{ $a['name'] }} @if (! empty($a['star']))<x-star />@endif</h1>
           <div class="meta">@td($a['sport']) · @td($first) · {{ $a['club'] }}</div>
           @if (! empty($a['specialty']))<div class="spec-tag dark">★ {{ __('Point fort') }} : @td($a['specialty'])</div>@endif
+          @include('web.partials.eval-badge', ['type' => 'joueur', 'id' => $a['id']])
         </div>
       </div>
       @if (count($badges))

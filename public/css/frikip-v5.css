@@ -313,3 +313,58 @@ body .su-errors:focus, body .su-errors:focus-visible { outline: 2px solid #DC262
 body .fm-q label.fm-opt { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 10px; font-weight: 500; margin: 0; }
 body .fm-q label.fm-opt input { flex: none; width: 18px !important; height: 18px; margin: 3px 0 0 !important; }
 body .fm-q label.fm-opt span { flex: 1; }
+
+/* ---------- Évaluations FootProWorld ---------- */
+.ev-proof { display: inline-flex; align-items: center; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.p-declare { background: #FEF3C7; color: #92400E; } .p-justifie { background: #FFEDD5; color: #9A3412; } .p-verifie { background: #DCFCE7; color: #166534; }
+.ev-legend { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+.ev-ask { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px; border-radius: 14px; background: #F0FDF4; border: 1px solid #16A34A44; margin: 0 0 16px; font-weight: 600; }
+.ev-list { list-style: none; padding: 0; margin: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.ev-list li + li { border-top: 1px solid var(--line); }
+.ev-list a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--ink); text-decoration: none; }
+.ev-list a:hover { background: #FAFAFA; }
+.ev-rank { flex: none; width: 28px; text-align: center; font-weight: 900; color: var(--muted); }
+.ev-who { flex: 1; min-width: 0; } .ev-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ev-who small { color: var(--muted); font-size: 12.5px; }
+.ev-score { font-weight: 900; font-size: 22px; } .ev-score small { font-size: 12px; color: var(--muted); font-weight: 700; }
+.ev-crit { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 16px; margin: 0 0 14px; background: #fff; }
+.ev-crit legend { font-weight: 800; font-size: 17px; padding: 0 6px; } .ev-crit legend small { color: var(--muted); font-weight: 700; font-size: 12.5px; }
+.ev-q { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; } .ev-q label { font-weight: 700; font-size: 14.5px; }
+.ev-auto { display: flex; gap: 6px; align-items: center; color: #166534; font-size: 13.5px; font-weight: 600; margin: 8px 0 0; } .ev-auto .ico { width: 16px; height: 16px; }
+.ev-proofs { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--sunk); }
+.ev-proofs-t { font-weight: 700; font-size: 13.5px; }
+.ev-file { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; } .ev-file input { max-width: 100%; font-size: 13px; }
+.ev-guardian { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #FFFBEB; border: 1px solid #FCD34D; margin: 10px 0; }
+.ev-form .check { margin: 10px 0; }
+.ev-hero { display: flex; gap: 18px; align-items: center; margin: 6px 0 14px; }
+.ev-hero h1 { margin: 4px 0 2px; } .ev-hero h1 a { color: inherit; }
+.ev-ring { --p: 50; flex: none; width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; align-content: center;
+  background: radial-gradient(closest-side, #fff 79%, transparent 80% 100%), conic-gradient(#16A34A calc(var(--p) * 1%), #EFEFEF 0); }
+.ev-ring b { font-size: 32px; font-weight: 900; line-height: 1; } .ev-ring small { font-size: 12px; color: var(--muted); font-weight: 700; }
+.ev-level { margin: 0 0 8px; font-weight: 800; color: #0E7A37; font-size: 16px; letter-spacing: .02em; }
+.ev-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-conf, .ev-flagcount { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #EFEFEF; }
+.ev-flagcount { background: #FEE2E2; color: #991B1B; }
+.ev-summary { font-size: 16px; line-height: 1.6; padding: 14px 16px; border-radius: 14px; background: var(--sunk); margin: 0 0 6px; }
+.ev-crits { display: grid; gap: 12px; }
+.ev-c { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.ev-c-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .ev-c-top b { flex: 1; } .ev-c-score { font-weight: 900; font-size: 18px; min-width: 32px; text-align: right; }
+.ev-bar { position: relative; height: 8px; border-radius: 99px; background: #EFEFEF; overflow: visible; margin-bottom: 6px; }
+.ev-bar i { display: block; height: 100%; border-radius: 99px; background: #16A34A; }
+.ev-bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #92400E; border-radius: 2px; }
+.ev-flag { margin: 6px 0 0; font-size: 13.5px; color: #991B1B; } .ev-note { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+.ev-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 20px; }
+.ev-imp { padding-left: 20px; margin: 0; } .ev-imp li { margin: 6px 0; }
+.ev-links { padding-left: 20px; } .ev-links a { overflow-wrap: anywhere; }
+.ev-meta { margin-top: 18px; font-size: 13.5px; color: var(--muted); } .ev-meta p { margin: 4px 0; }
+.ev-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 10px; border-radius: 999px; border: 1px solid #16A34A55; background: #F0FDF4; color: var(--ink); text-decoration: none; font-size: 13px; }
+.ev-chip b { font-size: 15px; font-weight: 900; color: #0E7A37; } .ev-chip span { color: var(--muted); font-weight: 600; }
+.ev-chip em { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+.ev-steps ol { padding-left: 22px; } .ev-steps li { margin: 8px 0; line-height: 1.5; }
+.ev-formulas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin: 18px 0; }
+.ev-formula { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.ev-formula.star { border: 2px solid #16A34A; box-shadow: 0 6px 24px #16A34A22; }
+.ev-formula h3 { margin: 0; font-size: 18px; } .ev-formula .fm-skills { font-size: 14px; flex: 1; } .ev-formula .btn { align-self: flex-start; }
+.ev-price { margin: 0; font-size: 21px; font-weight: 900; } .ev-price small { display: block; font-size: 12.5px; color: var(--muted); font-weight: 700; }
+.ev-tag { position: absolute; top: -11px; left: 16px; background: #16A34A; color: #fff; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+.ev-support { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 520px; } .ev-support label { font-weight: 700; margin-top: 6px; }
+@media (max-width: 520px) { .ev-hero { flex-direction: column; align-items: flex-start; } .ev-proof { font-size: 11px; } .ev-list a { gap: 8px; } }

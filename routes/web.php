@@ -188,6 +188,12 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::get('/formations', [\App\Http\Controllers\FormationController::class, 'index'])->name('formations');
     Route::get('/formations/{slug}', [\App\Http\Controllers\FormationController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('formations.show');
     Route::get('/certificats', [\App\Http\Controllers\FormationController::class, 'verify'])->name('certificates.verify');
+    // Évaluations publiques (joueurs, clubs, académies) et accompagnement des structures
+    Route::get('/evaluations', [\App\Http\Controllers\EvaluationController::class, 'index'])->name('evaluations');
+    Route::get('/evaluations/methode', [\App\Http\Controllers\EvaluationController::class, 'method'])->name('evaluations.method');
+    Route::get('/evaluations/{code}', [\App\Http\Controllers\EvaluationController::class, 'show'])->where('code', '[Ee][Vv]-[A-Za-z0-9]+')->name('evaluations.show');
+    Route::get('/accompagnement', [\App\Http\Controllers\SupportController::class, 'show'])->name('support');
+    Route::post('/accompagnement', [\App\Http\Controllers\SupportController::class, 'store'])->middleware(Throttle::class.':5,1')->name('support.store');
     Route::get('/certificats/{code}', [\App\Http\Controllers\FormationController::class, 'certificate'])->where('code', '[A-Za-z0-9-]+')->name('certificates.show');
     Route::get('/direct', [LiveController::class, 'index'])->name('live');
     Route::get('/direct/tous-les-matchs', [LiveController::class, 'partner'])->name('live.partner');
@@ -288,6 +294,11 @@ Route::middleware(SetLocale::class)->group(function () {
         Route::get('/paiement/simulation/{ref}', [PaymentController::class, 'simulation'])->name('payments.simulation');
         Route::post('/paiement/simulation/{ref}', [PaymentController::class, 'confirmSimulation'])->middleware(Throttle::class.':10,1');
         Route::get('/paiement/retour/{ref}', [PaymentController::class, 'back'])->name('payments.return');
+
+        // Évaluations : demande et publication
+        Route::get('/evaluations/demande/{type}', [\App\Http\Controllers\EvaluationController::class, 'create'])->whereIn('type', ['joueur', 'club', 'academie'])->name('evaluations.create');
+        Route::post('/evaluations/demande/{type}', [\App\Http\Controllers\EvaluationController::class, 'store'])->whereIn('type', ['joueur', 'club', 'academie'])->middleware(Throttle::class.':4,1')->name('evaluations.store');
+        Route::post('/evaluations/{code}/visibilite', [\App\Http\Controllers\EvaluationController::class, 'visibility'])->where('code', '[Ee][Vv]-[A-Za-z0-9]+')->middleware(Throttle::class.':20,1')->name('evaluations.visibility');
 
         // Formations : inscription (gratuite ou payée), leçons, quiz final
         Route::get('/mes-formations', [\App\Http\Controllers\FormationController::class, 'mine'])->name('formations.mine');

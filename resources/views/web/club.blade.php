@@ -17,6 +17,7 @@
       @if ($pro)<span class="pill pro">{{ __('Structure Pro') }}</span>@endif
       @if ($o->verified)<span class="pill ok">{{ __('Structure vérifiée') }}</span>@else<span class="pill">{{ __('Vérification en attente') }}</span>@endif
       @if ($o->demo)<span class="pill">{{ __('Exemple de démonstration') }}</span>@endif
+      @include('web.partials.eval-badge', ['type' => 'club', 'id' => $o->slug])
     </div>
     @if ($mine)<a class="btn ghost sm" href="{{ route('clubs.edit') }}">{{ __('Modifier') }}</a>@endif
   </div>
