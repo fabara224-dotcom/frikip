@@ -58,7 +58,7 @@
 
     <form method="POST" action="{{ route('coach.ia.send') }}" class="aic-form" id="aic-form" @if ($limitHit) hidden @endif>@csrf
       <label for="aic-input" class="visually-hidden">{{ __('Ta question au coach') }}</label>
-      <textarea id="aic-input" name="message" rows="1" maxlength="1500" required placeholder="{{ __('Écris au coach…') }}">{{ old('message') }}</textarea>
+      <textarea id="aic-input" name="message" rows="1" maxlength="1500" required placeholder="{{ __('Écris au coach…') }}">{{ old('message', \Illuminate\Support\Str::limit((string) request('q', ''), 600, '')) }}</textarea>
       <button class="aic-send" type="submit" aria-label="{{ __('Envoyer') }}"><x-ico name="send" /></button>
     </form>
     @error('message')<p class="field-error" id="aic-err">{{ $message }}</p>@else<p class="field-error" id="aic-err" hidden></p>@enderror
