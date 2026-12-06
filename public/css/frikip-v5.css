@@ -368,3 +368,30 @@ body .fm-q label.fm-opt span { flex: 1; }
 .ev-tag { position: absolute; top: -11px; left: 16px; background: #16A34A; color: #fff; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
 .ev-support { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 520px; } .ev-support label { font-weight: 700; margin-top: 6px; }
 @media (max-width: 520px) { .ev-hero { flex-direction: column; align-items: flex-start; } .ev-proof { font-size: 11px; } .ev-list a { gap: 8px; } }
+.p-sur_place { background: #0E7A37; color: #fff; }
+.ev-onsite { margin: 0 0 10px; font-size: 14.5px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* ---------- Collectes pour les terrains ---------- */
+.cf-hero { padding: 22px 0 8px; } .cf-hero h1 { font-size: clamp(26px, 6vw, 36px); line-height: 1.1; margin: 6px 0 10px; }
+.cf-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 6px; }
+.cf-stats span { flex: 1; min-width: 120px; padding: 14px; border-radius: 14px; background: #F0FDF4; border: 1px solid #16A34A33; color: var(--muted); font-size: 13px; font-weight: 700; }
+.cf-stats b { display: block; font-size: 22px; font-weight: 900; color: #0E7A37; }
+.cf-stats.small b { font-size: 17px; }
+.cf-trust { margin: 10px 0 6px; } .cf-trust .fm-skills { font-size: 14.5px; }
+.cf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 18px 0; }
+.cf-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #fff; color: var(--ink); text-decoration: none; transition: box-shadow .15s, border-color .15s; }
+.cf-card:hover { border-color: #16A34A; box-shadow: 0 6px 22px #16A34A22; }
+.cf-cover { position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #14532D, #16A34A) center / cover no-repeat; }
+.cf-cover.big { border-radius: 18px; margin: 0 0 14px; }
+.cf-status { position: absolute; left: 12px; top: 12px; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #fff; color: #0E7A37; }
+.s-finance, .s-livre { background: #0E7A37; color: #fff; } .s-travaux { background: #FEF3C7; color: #92400E; }
+.cf-body { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; }
+.cf-body h2 { margin: 0; font-size: 18px; line-height: 1.25; } .cf-body p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+.cf-nums { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; } .cf-nums b { font-weight: 900; font-size: 16px; } .cf-nums span { color: var(--muted); font-size: 13px; }
+.cf-nums.big b { font-size: 24px; color: #0E7A37; }
+.cf-box .fm-bar { width: 100%; }
+.cf-update { padding: 14px 0; border-top: 1px solid var(--line); } .cf-update h3 { margin: 4px 0 8px; font-size: 17px; }
+.cf-update img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 12px; margin: 0 0 8px; }
+.cf-donors { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.cf-donors li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14.5px; } .cf-donors span { color: #0E7A37; font-weight: 800; }
+.cf-donors em { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }

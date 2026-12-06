@@ -20,7 +20,7 @@ class AdminAuth
     /** Pages réservées aux administrateurs (le modérateur n'y a pas accès). */
     public const ADMIN_ONLY = [
         'admin.algorithm*', 'admin.payments*', 'admin.ads*', 'admin.media.settings', 'admin.broadcasters*', 'admin.admins*', 'admin.montages*',
-        'admin.partners*', 'admin.deletions', 'admin.update',
+        'admin.partners*', 'admin.deletions', 'admin.update', 'admin.funding*', 'admin.evaluators*', 'admin.evaluations.withdraw',
     ];
 
     private ?object $me = null;

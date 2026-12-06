@@ -11,9 +11,15 @@ namespace App\Terrain\Growth;
  */
 class EvaluationGrid
 {
-    public const CAPS = ['declare' => 50, 'justifie' => 80, 'verifie' => 100];
+    public const CAPS = ['declare' => 50, 'justifie' => 80, 'verifie' => 100, 'sur_place' => 100];
 
-    public const PROOF_LABELS = ['declare' => 'Déclaré', 'justifie' => 'Justifié', 'verifie' => 'Vérifié'];
+    public const PROOF_LABELS = ['declare' => 'Déclaré', 'justifie' => 'Justifié', 'verifie' => 'Vérifié', 'sur_place' => 'Évalué sur place'];
+
+    /** Poids de chaque niveau de preuve dans l'indice de confiance. */
+    public const CONFIDENCE = ['declare' => 30, 'justifie' => 65, 'verifie' => 85, 'sur_place' => 100];
+
+    /** Critères mesurés par un évaluateur agréé lors d'une évaluation sur place. */
+    public const ON_SITE = ['joueur' => ['physique', 'technique', 'jeu'], 'club' => ['encadrement', 'programme', 'infrastructures', 'securite', 'scolarite', 'gouvernance'], 'academie' => ['encadrement', 'programme', 'infrastructures', 'securite', 'scolarite', 'gouvernance']];
 
     public const TYPES = ['joueur' => 'Joueur', 'club' => 'Club', 'academie' => 'Académie'];
 
@@ -238,6 +244,10 @@ class EvaluationGrid
      */
     public static function proof(string $type, string $criterion, array $evidenceCount, array $ctx): string
     {
+        // Mesuré devant un évaluateur agréé FootProWorld : le niveau de preuve le plus élevé
+        if (! empty($ctx['on_site']) && in_array($criterion, self::ON_SITE[$type] ?? [], true)) {
+            return 'sur_place';
+        }
         $files = (int) ($evidenceCount[$criterion] ?? 0);
         $verifiedPlatform = match (true) {
             $type === 'joueur' && $criterion === 'videos' => ($ctx['videos'] ?? 0) > 0,

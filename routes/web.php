@@ -193,6 +193,13 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::get('/evaluations/methode', [\App\Http\Controllers\EvaluationController::class, 'method'])->name('evaluations.method');
     Route::get('/evaluations/{code}', [\App\Http\Controllers\EvaluationController::class, 'show'])->where('code', '[Ee][Vv]-[A-Za-z0-9]+')->name('evaluations.show');
     Route::get('/accompagnement', [\App\Http\Controllers\SupportController::class, 'show'])->name('support');
+    Route::get('/evaluations-sur-place', [\App\Http\Controllers\OnSiteEvaluationController::class, 'missionForm'])->name('missions.form');
+    Route::post('/evaluations-sur-place', [\App\Http\Controllers\OnSiteEvaluationController::class, 'missionStore'])->middleware(Throttle::class.':5,1')->name('missions.store');
+    // Collectes de fonds pour les terrains
+    Route::get('/collectes', [\App\Http\Controllers\FundController::class, 'index'])->name('funding');
+    Route::get('/collectes/proposer', [\App\Http\Controllers\FundController::class, 'proposeForm'])->name('funding.propose');
+    Route::post('/collectes/proposer', [\App\Http\Controllers\FundController::class, 'proposeStore'])->middleware(Throttle::class.':5,1')->name('funding.propose.store');
+    Route::get('/collectes/{slug}', [\App\Http\Controllers\FundController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('funding.show');
     Route::post('/accompagnement', [\App\Http\Controllers\SupportController::class, 'store'])->middleware(Throttle::class.':5,1')->name('support.store');
     Route::get('/certificats/{code}', [\App\Http\Controllers\FormationController::class, 'certificate'])->where('code', '[A-Za-z0-9-]+')->name('certificates.show');
     Route::get('/direct', [LiveController::class, 'index'])->name('live');
@@ -295,6 +302,12 @@ Route::middleware(SetLocale::class)->group(function () {
         Route::post('/paiement/simulation/{ref}', [PaymentController::class, 'confirmSimulation'])->middleware(Throttle::class.':10,1');
         Route::get('/paiement/retour/{ref}', [PaymentController::class, 'back'])->name('payments.return');
 
+        // Dons (connexion requise) et espace des évaluateurs agréés
+        Route::post('/collectes/{slug}/don', [\App\Http\Controllers\FundController::class, 'donate'])->where('slug', '[a-z0-9-]+')->middleware(Throttle::class.':10,1')->name('funding.donate');
+        Route::get('/evaluateur', [\App\Http\Controllers\OnSiteEvaluationController::class, 'dashboard'])->name('evaluator.dashboard');
+        Route::get('/evaluateur/{type}/{subject}', [\App\Http\Controllers\OnSiteEvaluationController::class, 'form'])->whereIn('type', ['joueur', 'club', 'academie'])->name('evaluator.form');
+        Route::post('/evaluateur/{type}/{subject}', [\App\Http\Controllers\OnSiteEvaluationController::class, 'store'])->whereIn('type', ['joueur', 'club', 'academie'])->middleware(Throttle::class.':30,1')->name('evaluator.store');
+
         // Évaluations : demande et publication
         Route::get('/evaluations/demande/{type}', [\App\Http\Controllers\EvaluationController::class, 'create'])->whereIn('type', ['joueur', 'club', 'academie'])->name('evaluations.create');
         Route::post('/evaluations/demande/{type}', [\App\Http\Controllers\EvaluationController::class, 'store'])->whereIn('type', ['joueur', 'club', 'academie'])->middleware(Throttle::class.':4,1')->name('evaluations.store');
@@ -380,6 +393,22 @@ Route::middleware(SetLocale::class)->group(function () {
         Route::get('/journal', [AdminSupervisionController::class, 'journal'])->name('journal');
         // Comptes admin, mon compte, gestion des membres et des contenus
         Route::get('/admins', [\App\Http\Controllers\AdminManageController::class, 'admins'])->name('admins');
+        // Évaluations, évaluateurs, missions, accompagnement, collectes
+        Route::get('/evaluations', [\App\Http\Controllers\AdminEvaluationController::class, 'evaluations'])->name('evaluations');
+        Route::post('/evaluations/{id}/retrait', [\App\Http\Controllers\AdminEvaluationController::class, 'withdraw'])->whereNumber('id')->name('evaluations.withdraw');
+        Route::post('/accompagnement/{id}', [\App\Http\Controllers\AdminEvaluationController::class, 'supportStatus'])->whereNumber('id')->name('support.status');
+        Route::get('/evaluateurs', [\App\Http\Controllers\AdminEvaluationController::class, 'evaluators'])->name('evaluators');
+        Route::post('/evaluateurs', [\App\Http\Controllers\AdminEvaluationController::class, 'addEvaluator'])->name('evaluators.add');
+        Route::post('/evaluateurs/{id}', [\App\Http\Controllers\AdminEvaluationController::class, 'toggleEvaluator'])->whereNumber('id')->name('evaluators.toggle');
+        Route::get('/missions', [\App\Http\Controllers\AdminEvaluationController::class, 'missions'])->name('missions');
+        Route::post('/missions/{id}', [\App\Http\Controllers\AdminEvaluationController::class, 'updateMission'])->whereNumber('id')->name('missions.update');
+        Route::get('/collectes', [\App\Http\Controllers\AdminFundController::class, 'index'])->name('funding');
+        Route::get('/collectes/nouveau', [\App\Http\Controllers\AdminFundController::class, 'edit'])->name('funding.create');
+        Route::post('/collectes/nouveau', [\App\Http\Controllers\AdminFundController::class, 'save'])->name('funding.store');
+        Route::get('/collectes/{id}', [\App\Http\Controllers\AdminFundController::class, 'edit'])->whereNumber('id')->name('funding.edit');
+        Route::post('/collectes/{id}', [\App\Http\Controllers\AdminFundController::class, 'save'])->whereNumber('id')->name('funding.update');
+        Route::post('/collectes/{id}/nouvelles', [\App\Http\Controllers\AdminFundController::class, 'addUpdate'])->whereNumber('id')->name('funding.updates');
+        Route::post('/collectes/propositions/{id}', [\App\Http\Controllers\AdminFundController::class, 'proposalStatus'])->whereNumber('id')->name('funding.proposal');
         Route::post('/admins', [\App\Http\Controllers\AdminManageController::class, 'saveAdmin'])->name('admins.save');
         Route::post('/admins/{id}', [\App\Http\Controllers\AdminManageController::class, 'adminAction'])->whereNumber('id')->name('admins.action');
         Route::get('/mon-compte', [\App\Http\Controllers\AdminManageController::class, 'account'])->name('account');
