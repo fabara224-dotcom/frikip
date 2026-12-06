@@ -184,6 +184,11 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::post('/coaching/programme', [CoachingController::class, 'plan'])->middleware(Throttle::class.':20,1')->name('coaching.plan');
     Route::get('/coaching/mon-programme', [CoachingController::class, 'showPlan'])->name('coaching.plan.show');
     Route::get('/coach-ia', [\App\Http\Controllers\AiCoachController::class, 'index'])->name('coach.ia');
+    // Formations certifiantes : catalogue, présentation, vérification publique des certificats
+    Route::get('/formations', [\App\Http\Controllers\FormationController::class, 'index'])->name('formations');
+    Route::get('/formations/{slug}', [\App\Http\Controllers\FormationController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('formations.show');
+    Route::get('/certificats', [\App\Http\Controllers\FormationController::class, 'verify'])->name('certificates.verify');
+    Route::get('/certificats/{code}', [\App\Http\Controllers\FormationController::class, 'certificate'])->where('code', '[A-Za-z0-9-]+')->name('certificates.show');
     Route::get('/direct', [LiveController::class, 'index'])->name('live');
     Route::get('/direct/tous-les-matchs', [LiveController::class, 'partner'])->name('live.partner');
     Route::get('/direct/{id}', [LiveController::class, 'show'])->whereNumber('id')->name('live.show');
@@ -283,6 +288,14 @@ Route::middleware(SetLocale::class)->group(function () {
         Route::get('/paiement/simulation/{ref}', [PaymentController::class, 'simulation'])->name('payments.simulation');
         Route::post('/paiement/simulation/{ref}', [PaymentController::class, 'confirmSimulation'])->middleware(Throttle::class.':10,1');
         Route::get('/paiement/retour/{ref}', [PaymentController::class, 'back'])->name('payments.return');
+
+        // Formations : inscription (gratuite ou payée), leçons, quiz final
+        Route::get('/mes-formations', [\App\Http\Controllers\FormationController::class, 'mine'])->name('formations.mine');
+        Route::post('/formations/{slug}/inscription', [\App\Http\Controllers\FormationController::class, 'enroll'])->where('slug', '[a-z0-9-]+')->middleware(Throttle::class.':10,1')->name('formations.enroll');
+        Route::get('/formations/{slug}/lecon/{n}', [\App\Http\Controllers\FormationController::class, 'lesson'])->where('slug', '[a-z0-9-]+')->whereNumber('n')->name('formations.lesson');
+        Route::post('/formations/{slug}/lecon/{n}/terminee', [\App\Http\Controllers\FormationController::class, 'markDone'])->where('slug', '[a-z0-9-]+')->whereNumber('n')->middleware(Throttle::class.':60,1')->name('formations.done');
+        Route::get('/formations/{slug}/quiz', [\App\Http\Controllers\FormationController::class, 'quiz'])->where('slug', '[a-z0-9-]+')->name('formations.quiz');
+        Route::post('/formations/{slug}/quiz', [\App\Http\Controllers\FormationController::class, 'submitQuiz'])->where('slug', '[a-z0-9-]+')->middleware(Throttle::class.':12,1')->name('formations.quiz.submit');
 
         // Coach IA (Claude) : 3 messages gratuits par jour, illimité avec Premium
         Route::post('/coach-ia', [\App\Http\Controllers\AiCoachController::class, 'send'])->middleware(Throttle::class.':8,1')->name('coach.ia.send');

@@ -42,7 +42,7 @@ class Payments
     }
 
     /** Produits payants : premium, boost (sportif), structure (académie / club), montage (service vidéo). */
-    public const PRODUCTS = ['premium', 'boost', 'structure', 'montage', 'coaching', 'sans_pub'];
+    public const PRODUCTS = ['premium', 'boost', 'structure', 'montage', 'coaching', 'sans_pub', 'formation'];
 
     /** Option « Sans pub » par défaut (modifiable dans config/terrain.php : plans.sans_pub et prices.XOF.sans_pub). */
     public const ADFREE_DEFAULT = ['GNF' => [['1 mois', 15000, 30, 'sans publicité'], ['1 an', 120000, 365, '4 mois offerts']],
@@ -50,7 +50,7 @@ class Payments
 
     public static function label(string $product): string
     {
-        return ['premium' => 'Premium', 'boost' => 'Boost', 'structure' => 'Structure Pro', 'montage' => 'Montage vidéo', 'coaching' => 'Coaching', 'sans_pub' => 'Sans pub'][$product] ?? ucfirst($product);
+        return ['premium' => 'Premium', 'boost' => 'Boost', 'structure' => 'Structure Pro', 'montage' => 'Montage vidéo', 'coaching' => 'Coaching', 'sans_pub' => 'Sans pub', 'formation' => 'Formation'][$product] ?? ucfirst($product);
     }
 
     /** @return list<array{0: string, 1: int, 2: int, 3: string}> */
@@ -79,6 +79,19 @@ class Payments
         DB::table('payments')->insert([
             'reference' => $ref, 'user_key' => $userKey, 'product' => $product, 'months' => $days, 'amount' => (int) (round($amount / 5) * 5),
             'currency' => $currency, 'method' => $method, 'phone' => $phone, 'provider' => self::live() ? 'cinetpay' : 'simulation',
+            'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $this->find($ref);
+    }
+
+    /** Achat d'une formation payante (prix fixé dans le fichier de la formation, en GNF). */
+    public function createCourse(string $userKey, array $course, string $method, string $phone): object
+    {
+        $ref = 'TR'.now()->format('ymd').Str::upper(Str::random(8));
+        DB::table('payments')->insert([
+            'reference' => $ref, 'user_key' => $userKey, 'product' => 'formation', 'months' => 0, 'amount' => (int) (round($course['price'] / 5) * 5),
+            'currency' => 'GNF', 'method' => $method, 'phone' => $phone, 'provider' => self::live() ? 'cinetpay' : 'simulation',
             'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -167,6 +180,14 @@ class Payments
             }
             app(Notifier::class)->send($p->user_key, 'payment', 'Commande de montage reçue – merci !',
                 'Réf. '.($o->reference ?? $p->reference).'. Notre équipe commence ton montage et te prévient dès qu’il est prêt.', route('video.orders'));
+
+            return;
+        }
+        if ($p->product === 'formation') {
+            $e = Courses::paid($p->reference);
+            $c = $e ? Courses::find($e->course) : null;
+            app(Notifier::class)->send($p->user_key, 'payment', 'Formation débloquée – merci !',
+                ($c['title'] ?? 'Ta formation').' · réf. '.$p->reference, $c ? route('formations.show', $c['slug']) : route('formations'));
 
             return;
         }
