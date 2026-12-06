@@ -44,6 +44,13 @@
   @endif
 
   <aside class="fm-verify">
+    <b>{{ __('Faites venir nos évaluateurs') }}</b>
+    <span>{{ __('Une journée d’évaluation sur place pour tous vos joueurs, notés avec le niveau de preuve le plus élevé.') }}</span>
+    <a class="btn ghost sm" href="{{ route('missions.form') }}">{{ __('Demander une évaluation sur place') }}</a>
+    @if ($me && \App\Http\Controllers\OnSiteEvaluationController::evaluatorFor($me['id']))<a class="fm-link" href="{{ route('evaluator.dashboard') }}">{{ __('Espace évaluateur') }} →</a>@endif
+  </aside>
+
+  <aside class="fm-verify">
     <b>{{ __('Clubs formateurs et académies') }}</b>
     <span>{{ __('Un plan d’accompagnement et de coaching pour progresser et monter dans l’évaluation.') }}</span>
     <a class="btn ghost sm" href="{{ route('support') }}">{{ __('Découvrir l’accompagnement') }}</a>

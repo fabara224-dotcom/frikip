@@ -76,6 +76,7 @@
   </section>
 
   <p><a href="{{ route('evaluations.create', ($org->type ?? '') === 'academie' ? 'academie' : 'club') }}">{{ __('Commencer par une évaluation gratuite') }} →</a></p>
+  <p><a href="{{ route('missions.form') }}">{{ __('Faire évaluer tous vos joueurs sur place par notre équipe') }} →</a></p>
 </div>
 @endsection
 

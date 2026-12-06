@@ -42,7 +42,7 @@ class Payments
     }
 
     /** Produits payants : premium, boost (sportif), structure (académie / club), montage (service vidéo). */
-    public const PRODUCTS = ['premium', 'boost', 'structure', 'montage', 'coaching', 'sans_pub', 'formation'];
+    public const PRODUCTS = ['premium', 'boost', 'structure', 'montage', 'coaching', 'sans_pub', 'formation', 'don'];
 
     /** Option « Sans pub » par défaut (modifiable dans config/terrain.php : plans.sans_pub et prices.XOF.sans_pub). */
     public const ADFREE_DEFAULT = ['GNF' => [['1 mois', 15000, 30, 'sans publicité'], ['1 an', 120000, 365, '4 mois offerts']],
@@ -50,7 +50,7 @@ class Payments
 
     public static function label(string $product): string
     {
-        return ['premium' => 'Premium', 'boost' => 'Boost', 'structure' => 'Structure Pro', 'montage' => 'Montage vidéo', 'coaching' => 'Coaching', 'sans_pub' => 'Sans pub', 'formation' => 'Formation'][$product] ?? ucfirst($product);
+        return ['premium' => 'Premium', 'boost' => 'Boost', 'structure' => 'Structure Pro', 'montage' => 'Montage vidéo', 'coaching' => 'Coaching', 'sans_pub' => 'Sans pub', 'formation' => 'Formation', 'don' => 'Don'][$product] ?? ucfirst($product);
     }
 
     /** @return list<array{0: string, 1: int, 2: int, 3: string}> */
@@ -92,6 +92,19 @@ class Payments
         DB::table('payments')->insert([
             'reference' => $ref, 'user_key' => $userKey, 'product' => 'formation', 'months' => 0, 'amount' => (int) (round($course['price'] / 5) * 5),
             'currency' => 'GNF', 'method' => $method, 'phone' => $phone, 'provider' => self::live() ? 'cinetpay' : 'simulation',
+            'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $this->find($ref);
+    }
+
+    /** Don à un projet de terrain (montant libre, devise du projet). */
+    public function createDonation(string $userKey, object $project, int $amount, string $method, string $phone): object
+    {
+        $ref = 'DN'.now()->format('ymd').Str::upper(Str::random(8));
+        DB::table('payments')->insert([
+            'reference' => $ref, 'user_key' => $userKey, 'product' => 'don', 'months' => 0, 'amount' => (int) (round($amount / 5) * 5),
+            'currency' => $project->currency, 'method' => $method, 'phone' => $phone, 'provider' => self::live() ? 'cinetpay' : 'simulation',
             'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -180,6 +193,14 @@ class Payments
             }
             app(Notifier::class)->send($p->user_key, 'payment', 'Commande de montage reçue – merci !',
                 'Réf. '.($o->reference ?? $p->reference).'. Notre équipe commence ton montage et te prévient dès qu’il est prêt.', route('video.orders'));
+
+            return;
+        }
+        if ($p->product === 'don') {
+            $d = Funding::paid($p->reference);
+            $proj = $d ? DB::table('fund_projects')->where('id', $d->project_id)->first() : null;
+            app(Notifier::class)->send($p->user_key, 'payment', 'Merci pour ton don !',
+                Funding::money((int) $p->amount, $p->currency).' pour « '.($proj->title ?? 'un terrain').' » · réf. '.$p->reference, $proj ? route('funding.show', $proj->slug) : route('funding'));
 
             return;
         }

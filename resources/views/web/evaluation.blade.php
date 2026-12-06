@@ -33,7 +33,12 @@
     </div>
   </header>
 
+  @php $ctxE = json_decode((string) $e->context, true) ?: []; @endphp
+  @if (! empty($ctxE['on_site']))
+    <p class="ev-onsite"><span class="ev-proof p-sur_place">{{ __('Évalué sur place') }}</span> {{ __('par :n', ['n' => $ctxE['evaluator'] ?? __('un évaluateur agréé')]) }}@if (! empty($ctxE['evaluator_title'])) ({{ $ctxE['evaluator_title'] }})@endif, {{ __('évaluateur agréé FootProWorld') }}.</p>
+  @endif
   @if (! empty($r['summary']))<p class="ev-summary">{{ $r['summary'] }}</p>@endif
+  @if (! empty($r['observations']))<div class="ev-summary"><b>{{ __('Observations de l’évaluateur') }}</b><br>{{ $r['observations'] }}</div>@endif
 
   <section>
     <h2>{{ __('Détail par critère') }}</h2>

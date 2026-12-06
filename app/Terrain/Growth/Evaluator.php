@@ -122,7 +122,7 @@ class Evaluator
             $c['score'] = max(0, min($c['raw'], $c['cap']) - $n * EvaluationGrid::FLAG_PENALTY + $c['adjust']);
             $total += $c['score'] * $c['weight'];
             $weights += $c['weight'];
-            $conf += ['declare' => 30, 'justifie' => 70, 'verifie' => 100][$c['proof']] * $c['weight'];
+            $conf += EvaluationGrid::CONFIDENCE[$c['proof']] * $c['weight'];
         }
         unset($c);
         $score = $weights ? (int) round($total / $weights) : 0;
@@ -130,7 +130,8 @@ class Evaluator
         $confidence = max(5, min(100, (int) round($conf / max(1, $weights)) - $flagCount * 8));
         $proofs = array_column($crit, 'proof');
         $global = match (true) {
-            count(array_filter($proofs, fn ($p) => $p === 'verifie')) * 2 >= count($proofs) => 'verifie',
+            count(array_filter($proofs, fn ($p) => $p === 'sur_place')) * 2 >= count($proofs) => 'sur_place',
+            count(array_filter($proofs, fn ($p) => in_array($p, ['verifie', 'sur_place'], true))) * 2 >= count($proofs) => 'verifie',
             count(array_filter($proofs, fn ($p) => $p !== 'declare')) * 2 >= count($proofs) => 'justifie',
             default => 'declare',
         };
