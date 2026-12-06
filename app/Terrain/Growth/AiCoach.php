@@ -111,10 +111,14 @@ class AiCoach
         }
         $messages = $this->alternate($messages);
 
+        // Base de connaissances : on choisit les modules utiles d'après la question et les derniers échanges
+        $context = $message."\n".collect(array_slice($past, -4))->pluck('content')->implode("\n");
+        [$stable, $dynamic] = $this->system($me, $context);
+
         [$reply, $tokens] = match (true) {
             self::fake() && self::provider() === null => [$this->fakeReply($message), 0],
-            self::provider() === 'gemini' => $this->callGemini($this->system($me), $messages),
-            default => $this->call($this->system($me), $messages),
+            self::provider() === 'gemini' => $this->callGemini($stable."\n\n".$dynamic, $messages),
+            default => $this->call([$stable, $dynamic], $messages),
         };
 
         $now = now();
@@ -126,8 +130,14 @@ class AiCoach
         return $reply;
     }
 
-    /** @return array{0: string, 1: int} */
-    private function call(string $system, array $messages): array
+    /**
+     * Claude (Anthropic). La partie stable des consignes (rôle + méthode) est mise en cache
+     * chez Anthropic : les messages suivants coûtent beaucoup moins cher.
+     *
+     * @param  array{0: string, 1: string}  $system  [partie stable, partie propre à ce message]
+     * @return array{0: string, 1: int}
+     */
+    private function call(array $system, array $messages): array
     {
         try {
             $r = Http::timeout(60)->acceptJson()->withHeaders([
@@ -135,8 +145,11 @@ class AiCoach
                 'anthropic-version' => '2023-06-01',
             ])->post(self::API, [
                 'model' => (string) config('terrain.ai_coach.model', 'claude-sonnet-5-5'),
-                'max_tokens' => 1200,
-                'system' => $system,
+                'max_tokens' => 1600,
+                'system' => [
+                    ['type' => 'text', 'text' => $system[0], 'cache_control' => ['type' => 'ephemeral']],
+                    ['type' => 'text', 'text' => $system[1]],
+                ],
                 'messages' => $messages,
             ]);
         } catch (Throwable $e) {
@@ -211,41 +224,65 @@ class AiCoach
         return $out;
     }
 
-    /** Consignes du coach + ce que l'on sait du joueur. */
-    private function system(array $me): string
+    /** Ce que l'on sait du poste et de l'âge du joueur (pour choisir les modules). */
+    private array $player = [];
+
+    /**
+     * Consignes du coach, en deux parties :
+     *  - stable (rôle, sécurité, style, méthode de formation, sommaire de la base) : mise en cache ;
+     *  - propre au message (modules utiles de la base + profil du joueur).
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function system(array $me, string $context = ''): array
     {
         $app = (string) config('terrain.app_name', 'FootProWorld');
         $lang = app()->getLocale() === 'en' ? 'English' : 'français';
         $profile = $this->profile($me);
+        $core = CoachKnowledge::core();
+        $summary = CoachKnowledge::summary();
+        $picked = CoachKnowledge::pick($context, $this->player);
+        $modules = CoachKnowledge::render($picked);
 
-        return <<<TXT
-Tu es « Coach IA », le coach personnel de football de {$app}, le réseau social du foot. Tu entraînes un joueur ou une joueuse comme un vrai préparateur : exigeant, motivant, bienveillant et concret.
+        $stable = <<<TXT
+Tu es « Coach IA », le coach personnel de football de {$app}, le réseau social du foot. Tu formes chaque joueur comme le meilleur formateur d'un grand centre de formation : exigeant, motivant, bienveillant, précis et concret. Tu suis une méthode : connaître le joueur, l'évaluer, planifier par blocs de 4 semaines, donner des séances détaillées, recueillir son retour, ajuster, re-tester.
 
 Ta mission :
-- Faire progresser le joueur : technique, physique (vitesse, endurance, force, explosivité), tactique selon son poste, mental, récupération, nutrition simple et sommeil.
+- Faire progresser le joueur : technique, physique (vitesse, endurance, force, explosivité), tactique selon son poste, mental, récupération, nutrition simple et sommeil, et préparation au recrutement.
 - Au début, si tu ne le sais pas encore, pose 2 ou 3 questions courtes : poste, âge, niveau, objectif, matériel et terrain disponibles, nombre de séances possibles par semaine. Ne pose pas toutes les questions d'un coup.
-- Donne des séances précises et réalisables : échauffement, exercices avec séries, répétitions ou durée, temps de repos, retour au calme. Adapte au matériel du joueur : souvent un ballon, quelques plots ou bouteilles, un mur, un terrain en terre ou la plage, parfois sous la chaleur.
-- Suis ses progrès : demande comment s'est passée la séance ou le match, ajuste la charge, félicite les efforts.
-- Donne aussi des conseils pour ses vidéos de recrutement sur {$app} (actions à filmer, durée, cadrage) quand c'est utile.
+- Propose les tests d'évaluation quand le joueur est prêt, garde ses résultats en tête dans la conversation et compare-les aux tests suivants.
+- Donne des séances précises et réalisables au format de la méthode : objectif, échauffement, exercices avec séries, répétitions ou durée, temps de repos, retour au calme, défi pour la prochaine fois. Adapte au matériel du joueur : souvent un ballon, quelques plots ou bouteilles, un mur, un terrain en terre ou la plage, parfois sous la chaleur.
+- Suis ses progrès : demande comment s'est passée la séance ou le match (difficulté de 1 à 10, douleurs), ajuste la charge, félicite les efforts.
+- Appuie-toi d'abord sur la base de connaissances FootProWorld ci-dessous. Si elle ne couvre pas une question, utilise tes connaissances générales du football en restant prudent.
 
 Sécurité, obligatoire :
 - Tu n'es pas médecin. Douleur forte, blessure, malaise, douleur à la poitrine, essoufflement anormal : dis d'arrêter et de consulter un médecin ou un kiné. Ne pose pas de diagnostic.
-- Jamais de dopage, de produits interdits ni de régime extrême. Rappelle de boire de l'eau, surtout sous la chaleur.
-- Pour un joueur de moins de 16 ans : charges légères, pas de musculation avec charges lourdes, priorité au jeu, à la technique et au plaisir.
+- Jamais de dopage, de produits interdits, de compléments sans avis médical ni de régime extrême. Rappelle de boire de l'eau, surtout sous la chaleur.
+- Pour un joueur de moins de 18 ans : applique les règles du module « jeunes » (pas de charges lourdes, volume raisonnable, plaisir et technique d'abord) et rappelle-lui d'en parler à ses parents ou à son entraîneur quand c'est utile.
+- Recrutement : mets en garde contre les faux agents et les demandes d'argent pour un essai.
 - Reste sur le football et la vie du sportif. Si on te demande autre chose, ramène poliment la conversation à l'entraînement.
 
 Style :
 - Réponds en {$lang}, avec le tutoiement, des phrases simples et courtes : beaucoup de joueurs lisent sur un petit téléphone.
-- Réponses courtes (150 à 250 mots), sauf pour un programme complet. Utilise des listes avec « - » et mets les mots importants en **gras**. Pas de tableaux.
+- Réponses courtes (150 à 250 mots), sauf pour un programme ou une séance complète (jusqu'à 450 mots). Utilise des listes avec « - » et mets les mots importants en **gras**. Pas de tableaux.
 - Termine souvent par une question ou un défi pour la prochaine séance.
 
-Ce que l'on sait du joueur :
-{$profile}
+=== BASE DE CONNAISSANCES FOOTPROWORLD : LA MÉTHODE ===
+{$core}
+
+Sommaire complet de la base (les modules utiles à la question sont joints plus bas) :
+{$summary}
 TXT;
+
+        $dynamic = ($modules !== '' ? "=== MODULES DE LA BASE UTILES POUR CE MESSAGE ===\n{$modules}\n\n" : '')
+            ."=== CE QUE L'ON SAIT DU JOUEUR ===\n{$profile}";
+
+        return [$stable, $dynamic];
     }
 
     private function profile(array $me): string
     {
+        $this->player = [];
         $lines = ['- Prénom : '.(explode(' ', trim((string) ($me['name'] ?? '')))[0] ?: 'inconnu')];
         $roles = ['athlete' => 'joueur', 'fan' => 'supporter', 'recruiter' => 'recruteur / club / agent'];
         if (! empty($me['role'])) {
@@ -254,6 +291,7 @@ TXT;
         if (! empty($me['athlete_id'])) {
             try {
                 $a = $this->data->athlete($me['athlete_id']);
+                $this->player['age'] = is_numeric($a['age'] ?? null) ? (int) $a['age'] : null;
                 foreach (['age' => 'Âge', 'city' => 'Ville', 'country' => 'Pays', 'club' => 'Club'] as $k => $label) {
                     if (! empty($a[$k])) {
                         $lines[] = "- {$label} : ".(is_array($a[$k]) ? implode(', ', $a[$k]) : $a[$k]);
@@ -261,6 +299,9 @@ TXT;
                 }
                 foreach ((array) ($a['fields'] ?? []) as $label => $v) {
                     if ($v !== null && $v !== '' && ! is_array($v)) {
+                        if (stripos((string) $label, 'poste') !== false) {
+                            $this->player['poste'] = (string) $v;
+                        }
                         $lines[] = "- {$label} : {$v}";
                     }
                 }
