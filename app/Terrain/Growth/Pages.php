@@ -81,6 +81,8 @@ class Pages
     /** @var array<int, object>|null */
     private static ?array $cache = null;
 
+    private static int $tables = 0;
+
     // ------------------------------------------------------------------ lecture
 
     /** @return array<int, object> toutes les pages, par identifiant */
@@ -148,6 +150,64 @@ class Pages
         return $slug;
     }
 
+    /**
+     * Une page par championnat suivi (API_FOOTBALL_LEAGUES et API_FOOTBALL_COUNTRY) et une page par sélection
+     * dont on suit les internationaux (API_FOOTBALL_NATIONS). @return int pages créées
+     */
+    public static function syncCompetitions(RealScores $scores): int
+    {
+        if (! $scores->enabled()) {
+            return 0;
+        }
+        $n = 0;
+        $have = collect(self::all());
+        foreach ($scores->competitions() as $c) {
+            if ($have->contains(fn ($p) => self::same((string) $p->competition, $c['name']))) {
+                continue;
+            }
+            $country = ! empty($c['national']) ? RealScores::frenchCountry((string) ($c['country_code'] ?? ''), $c['country']) : null;
+            $n += DB::table('fpw_pages')->insertOrIgnore([
+                'slug' => self::uniqueSlug('fpw '.$c['name']), 'name' => 'FPW '.$c['name'], 'kind' => 'competition',
+                'color' => self::colorFor($c['name']), 'auto' => 'competition', 'competition' => $c['name'],
+                'country' => $country, 'description' => 'Scores, buteurs, programme et classement : '.$c['name'].'.',
+                'active' => true, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        foreach (Abroad::nations() as $code) {
+            $team = RealScores::SEARCH[$code] ?? null;
+            if (! $team || $have->contains(fn ($p) => self::same((string) $p->team, $team))) {
+                continue;
+            }
+            $fr = RealScores::frenchCountry($code, $team);
+            $n += DB::table('fpw_pages')->insertOrIgnore([
+                'slug' => self::uniqueSlug('fpw selection '.$fr), 'name' => 'FPW Sélection '.$fr, 'kind' => 'selection',
+                'color' => self::colorFor($fr), 'auto' => 'equipe', 'team' => $team, 'country' => $fr,
+                'description' => 'L’équipe nationale et ses internationaux à l’étranger : '.$fr.'.',
+                'active' => true, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        if ($n) {
+            self::forget();
+        }
+
+        return $n;
+    }
+
+    private static function colorFor(string $name): string
+    {
+        $palette = ['#1F7A4A', '#0B1F4B', '#7A3E9D', '#B8860B', '#CE1126', '#00843D', '#E86A10', '#024494', '#A0522D', '#3D195B'];
+
+        return $palette[abs(crc32($name)) % count($palette)];
+    }
+
+    /** Pages du pays du visiteur d'abord (ex. le foot guinéen pour un visiteur en Guinée). */
+    public static function forViewer(iterable $pages, ?string $country = null): \Illuminate\Support\Collection
+    {
+        $country ??= \App\Terrain\Region::viewer();
+
+        return collect($pages)->sortBy(fn ($p) => [$p->country === $country ? 0 : 1, -$p->followers, $p->id])->values();
+    }
+
     /** Publie dans l'Actu au nom d'une page. @return int identifiant de la publication */
     public static function publish(object $page, ?string $body, ?string $photo = null): int
     {
@@ -197,6 +257,11 @@ class Pages
         if (! $scores->enabled()) {
             return ['posted' => 0, 'found' => 0, 'skipped' => 'API-Football n’est pas configuré (API_FOOTBALL_KEY).'];
         }
+        try {
+            self::syncCompetitions($scores);
+        } catch (Throwable $e) {
+            Log::warning('Pages : création des pages de championnat', ['error' => $e->getMessage()]);
+        }
         $pages = array_filter(self::all(), fn ($p) => $p->active && $p->auto);
         if (! $pages) {
             return ['posted' => 0, 'found' => 0, 'skipped' => 'Aucune page automatique active.'];
@@ -216,6 +281,20 @@ class Pages
         usort($finished, fn ($a, $b) => $a['ts'] <=> $b['ts']);
         usort($upcoming, fn ($a, $b) => $a['ts'] <=> $b['ts']);
 
+        // Détail des matchs terminés (buteurs, cartons, compositions) : 20 matchs par appel, gardé 30 jours.
+        $raw = $scores->details(array_column($finished, 'id'));
+        foreach ($finished as $i => $m) {
+            if (isset($raw[$m['id']])) {
+                $finished[$i] = array_merge($m, ['events' => $scores->mapRaw($raw[$m['id']])['events']]);
+            }
+        }
+        $abroad = 0;
+        try {
+            $abroad = Abroad::record($scores, $raw, $finished);
+        } catch (Throwable $e) {
+            Log::warning('Internationaux', ['error' => $e->getMessage()]);
+        }
+
         $posted = 0;
         $errors = [];
         foreach ($pages as $page) {
@@ -227,9 +306,19 @@ class Pages
             }
         }
         $byStatus = array_count_values(array_column($matches, 'status'));
+        // Lundi : la semaine des internationaux sur la page de chaque sélection suivie.
+        if ($now->isMonday() && (int) $now->format('G') >= self::PROGRAMME_HOUR) {
+            foreach (Abroad::nations() as $code) {
+                $page = collect(self::all())->first(fn ($p) => $p->active && $p->auto === 'equipe' && self::same((string) $p->team, RealScores::SEARCH[$code] ?? $code));
+                $text = $page ? Abroad::weeklyText($code, $now) : null;
+                if ($page && $text) {
+                    $posted += self::once($page, 'abroad:'.$now->format('o-\WW'), $text);
+                }
+            }
+        }
 
         return ['posted' => $posted, 'found' => count($matches), 'skipped' => null, 'errors' => array_slice($errors, 0, 2),
-            'detail' => sprintf('%d terminé(s) dans les dernières 36 h, %d à venir aujourd’hui, %d en cours', count($finished), count($upcoming), $byStatus['live'] ?? 0),
+            'detail' => sprintf('%d terminé(s) dans les dernières 36 h, %d à venir aujourd’hui, %d en cours ; %d ligne(s) de stats d’internationaux', count($finished), count($upcoming), $byStatus['live'] ?? 0, $abroad),
             'competitions' => array_values(array_unique(array_column($matches, 'competition_name')))];
     }
 
@@ -264,10 +353,11 @@ class Pages
         }
 
         // Classement : une fois par semaine (le lundi), pour les pages de compétition.
-        if ($page->auto === 'competition' && $now->isMonday() && $morning) {
+        if ($page->auto === 'competition' && $now->isMonday() && $morning && self::$tables < 3) {
             $ref = 'table:'.$now->format('o-\WW');
             $done = DB::table('fpw_page_autoposts')->where('page_id', $page->id)->where('ref', $ref)->exists();
             if (! $done && ($id = self::competitionId($scores, (string) $page->competition))) {
+                self::$tables++; // 3 classements par passage au plus (quota d'API-Football)
                 $league = $scores->league($id);
                 $rows = $league['standings'][0]['rows'] ?? [];
                 if (count($rows) >= 3) {
@@ -326,7 +416,33 @@ class Pages
             $head = ($ours[0] > $ours[1] ? '🎉 Victoire' : ($ours[0] === $ours[1] ? '🤝 Match nul' : '😞 Défaite')).' · '.$m['competition'];
         }
 
-        return $head."\n".$line."\n\nTon avis sur ce match ? Dis-le en commentaire 👇";
+        return $head."\n".$line.self::eventsText($m)."\n\nTon avis sur ce match ? Dis-le en commentaire 👇";
+    }
+
+    /** Buteurs et cartons d'un match (quand le fournisseur les donne). */
+    public static function eventsText(array $m): string
+    {
+        $goals = ['h' => [], 'a' => []];
+        $yellow = $red = 0;
+        foreach ($m['events'] ?? [] as $e) {
+            if ($e['type'] === 'but') {
+                $goals[$e['side']][] = $e['player'].' '.$e['label']."'";
+            } elseif ($e['type'] === 'jaune') {
+                $yellow++;
+            } elseif ($e['type'] === 'rouge') {
+                $red++;
+            }
+        }
+        $out = '';
+        if ($goals['h'] || $goals['a']) {
+            $out .= "\n⚽ ".($goals['h'] ? implode(', ', $goals['h']) : '—').'  |  '.($goals['a'] ? implode(', ', $goals['a']) : '—');
+        }
+        if ($yellow || $red) {
+            $out .= "\n".($yellow ? '🟨 '.$yellow.' carton'.($yellow > 1 ? 's' : '').' jaune'.($yellow > 1 ? 's' : '') : '')
+                .($yellow && $red ? ' · ' : '').($red ? '🟥 '.$red.' carton'.($red > 1 ? 's' : '').' rouge'.($red > 1 ? 's' : '') : '');
+        }
+
+        return $out;
     }
 
     public static function programmeText(array $matches, ?object $page): string

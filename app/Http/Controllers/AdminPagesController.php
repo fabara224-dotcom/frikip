@@ -30,9 +30,9 @@ class AdminPagesController extends Controller
         ]);
     }
 
-    public function seed(): RedirectResponse
+    public function seed(RealScores $scores): RedirectResponse
     {
-        $n = Pages::seed();
+        $n = Pages::seed() + Pages::syncCompetitions($scores);
 
         return back()->with('saved', $n ? "{$n} page(s) de départ créée(s)." : 'Toutes les pages de départ existent déjà.');
     }

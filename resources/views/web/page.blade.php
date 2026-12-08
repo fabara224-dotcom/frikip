@@ -28,7 +28,11 @@
       <a class="btn" href="{{ route('phone.login') }}">{{ __('Suivre') }}</a>
     @endif
   </header>
-  <p><a href="{{ route('pages') }}">← {{ __('Toutes les pages') }}</a></p>
+  <p><a href="{{ route('pages') }}">← {{ __('Toutes les pages') }}</a>
+    @if ($page->kind === 'selection' && ($code = array_search($page->team, \App\Terrain\RealScores::SEARCH, true)) && in_array($code, \App\Terrain\Growth\Abroad::nations(), true))
+      · <a href="{{ route('abroad', ['pays' => $code]) }}">{{ __('Évaluation des internationaux à l’étranger') }} →</a>
+    @endif
+  </p>
 
   @forelse ($posts as $post)
     @include('web.partials.post-card', ['post' => $post])

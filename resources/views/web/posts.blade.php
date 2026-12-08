@@ -55,7 +55,7 @@
 
   @php
     $pgFollow = $me ? \App\Terrain\Growth\Pages::follows($me['id']) : [];
-    $pgSuggest = collect(\App\Terrain\Growth\Pages::all())->filter(fn ($p) => $p->active && ! isset($pgFollow[$p->id]))->sortByDesc('followers')->take(10);
+    $pgSuggest = \App\Terrain\Growth\Pages::forViewer(collect(\App\Terrain\Growth\Pages::all())->filter(fn ($p) => $p->active && ! isset($pgFollow[$p->id])))->take(10);
   @endphp
   @if ($pgSuggest->count())
     <section class="pg-strip" aria-label="{{ __('Pages à suivre') }}">

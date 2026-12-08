@@ -420,3 +420,5 @@ body .fm-q label.fm-opt span { flex: 1; }
 .pg-mini { flex: none; width: 76px; text-align: center; text-decoration: none; color: inherit; }
 .pg-mini .av { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 4px; font-size: 15px; }
 .pg-mini b { display: block; font-size: 11px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+.ab-tbl table { width: 100%; font-size: 13px; } .ab-tbl th, .ab-tbl td { padding: 8px 6px; } .ab-tbl td:nth-child(n+3), .ab-tbl th:nth-child(n+3) { text-align: center; white-space: nowrap; }

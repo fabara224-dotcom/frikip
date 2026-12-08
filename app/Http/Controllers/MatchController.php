@@ -40,6 +40,10 @@ class MatchController extends Controller
     private function listData(Request $request): array
     {
         $comps = $this->real->competitions();
+        // Le championnat du pays du visiteur passe en premier (ex. Ligue 1 Pro pour un visiteur en Guinée).
+        $iso = \App\Terrain\Region::info(\App\Terrain\Region::viewer())['iso'];
+        $mine = fn ($c) => ! empty($c['national']) && ($c['country_code'] ?? '') === $iso;
+        uasort($comps, fn ($a, $b) => (int) ! $mine($a) <=> (int) ! $mine($b));
         $tab = (string) $request->query('onglet', 'jour');
         if (! in_array($tab, ['jour', 'local'], true) && ! isset($comps[(int) $tab])) {
             $tab = 'jour';
@@ -82,7 +86,8 @@ class MatchController extends Controller
                 $groups[$m['league_id']]['comp'] ??= $comps[$m['league_id']] ?? ['id' => $m['league_id'], 'name' => $m['competition_name'], 'logo' => $m['league_logo']];
                 $groups[$m['league_id']]['matches'][] = $m;
             }
-            // Ordre : compétitions avec un match en direct d'abord, puis l'ordre des réglages.
+            // Ordre : compétitions avec un match en direct d'abord, puis le championnat du pays du visiteur,
+            // puis l'ordre des réglages.
             $order = array_flip(array_keys($comps));
             uasort($groups, fn ($a, $b) => [! collect($a['matches'])->contains('status', 'live'), $order[$a['comp']['id']] ?? 99]
                 <=> [! collect($b['matches'])->contains('status', 'live'), $order[$b['comp']['id']] ?? 99]);

@@ -20,7 +20,7 @@ class FpwPageController extends Controller
     public function index(): View
     {
         $me = $this->data->user();
-        $pages = collect(Pages::all())->filter(fn ($p) => $p->active)->sortByDesc('followers')->values();
+        $pages = Pages::forViewer(collect(Pages::all())->filter(fn ($p) => $p->active));
 
         return view('web.pages', [
             'groups' => $pages->groupBy('kind'),
@@ -46,6 +46,25 @@ class FpwPageController extends Controller
         return view('web.page', [
             'page' => $page, 'posts' => $posts, 'liked' => $liked, 'comments' => array_map('array_reverse', $comments),
             'isFollowing' => $me && isset(Pages::follows($me['id'])[$page->id]),
+        ]);
+    }
+
+    /** Internationaux à l'étranger d'un pays : classement de forme sur 30 jours. */
+    public function abroad(Request $request): View
+    {
+        $nations = \App\Terrain\Growth\Abroad::nations();
+        $viewerIso = \App\Terrain\Region::info(\App\Terrain\Region::viewer())['iso'];
+        $code = strtoupper((string) $request->query('pays', in_array($viewerIso, $nations, true) ? $viewerIso : ($nations[0] ?? 'GN')));
+        abort_unless(in_array($code, $nations, true), 404);
+        $names = [];
+        foreach ($nations as $n) {
+            $names[$n] = \App\Terrain\RealScores::frenchCountry($n, \App\Terrain\RealScores::SEARCH[$n] ?? $n);
+        }
+        $page = collect(Pages::all())->first(fn ($p) => $p->active && $p->auto === 'equipe' && strcasecmp((string) $p->team, \App\Terrain\RealScores::SEARCH[$code] ?? $code) === 0);
+
+        return view('web.internationaux', [
+            'code' => $code, 'names' => $names, 'rows' => \App\Terrain\Growth\Abroad::ranking($code, 30),
+            'page' => $page, 'competitions' => collect(app(\App\Terrain\RealScores::class)->competitions())->pluck('name')->all(),
         ]);
     }
 
