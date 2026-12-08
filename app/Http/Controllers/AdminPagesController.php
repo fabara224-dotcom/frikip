@@ -42,7 +42,13 @@ class AdminPagesController extends Controller
         $r = Pages::run($scores);
         $msg = $r['skipped'] ?? "{$r['posted']} publication(s) automatique(s).";
         if (! $r['skipped']) {
-            $msg .= ' '.$r['found'].' match(s) trouvé(s) hier et aujourd’hui dans les compétitions suivies.';
+            $msg .= ' '.$r['found'].' match(s) trouvé(s) hier et aujourd’hui ('.$r['detail'].').';
+            if ($r['competitions']) {
+                $msg .= ' Compétitions : '.implode(', ', array_slice($r['competitions'], 0, 8)).'.';
+            }
+            foreach ($r['errors'] as $e) {
+                $msg .= ' Erreur – '.$e;
+            }
         }
         if ($err = $scores->lastError()) {
             $msg .= ' Réponse d’API-Football : « '.$err.' »';
