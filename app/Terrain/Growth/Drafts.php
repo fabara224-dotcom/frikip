@@ -194,7 +194,12 @@ TXT;
             'selection' => 'Page de la sélection nationale ('.($page->country ?: $page->team).') : histoire, légendes, fierté nationale, débats.',
             'club' => 'Fan club NON OFFICIEL ('.$page->name.') : souvenirs de supporters, légendes du club, débats, quiz.',
             'joueur' => 'Fan club NON OFFICIEL ('.$page->name.') : carrière passée et records anciens bien connus, débats, quiz. Jamais d’actualité.',
-            default => 'Page « '.$page->name.' » : '.($page->description ?: 'football en général').'. Pour une page mercato : uniquement des débats et sondages (« quel profil devrait recruter… »), jamais de rumeur.',
+            default => match (true) {
+                str_contains($page->slug, 'analyse') => 'Page « '.$page->name.' » pour les analystes : principes tactiques intemporels expliqués simplement (systèmes de jeu, pressing, couverture, rôles), exercices d’observation à faire en regardant un match, débats tactiques. Jamais d’analyse d’un match récent.',
+                str_contains($page->slug, 'prono') => 'Page « '.$page->name.' » de pronostics, jeu GRATUIT sans argent : questions de pronostic à long terme (« qui gagnera la prochaine CAN ? », « combien de buts pour… »), sondages, défis entre fans. Jamais de cote, de pari, de site de paris ni d’argent.',
+                str_contains($page->slug, 'mercato') => 'Page « '.$page->name.' » : uniquement des débats et sondages (« quel profil devrait recruter… »), jamais de rumeur ni de transfert.',
+                default => 'Page « '.$page->name.' » : '.($page->description ?: 'football en général').'.',
+            },
         };
 
         return "Prépare {$count} publications différentes pour cette page.\n{$about}\n"

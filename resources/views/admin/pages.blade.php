@@ -32,7 +32,7 @@
     <tbody>
     @forelse ($pages as $p)
       <tr @if (! $p->active) style="opacity:.55" @endif>
-        <td><span class="av pg-av" style="background:{{ $p->color }};width:28px;height:28px;font-size:11px;display:inline-grid;place-items:center;border-radius:50%;color:#fff;vertical-align:middle">{{ P::initials($p->name) }}</span>
+        <td>@include('web.partials.page-avatar', ['page' => $p, 'size' => 'pg-av-sm'])
           <b>{{ $p->name }}</b><br><span class="meta">{{ P::KINDS[$p->kind] ?? $p->kind }}{{ $p->country ? ' · '.$p->country : '' }}{{ $p->active ? '' : ' · désactivée' }}</span></td>
         <td>{{ P::AUTO[$p->auto ?? ''] ?? '—' }}<br><span class="meta">{{ $p->competition ?: $p->team }}</span></td>
         <td>{{ $p->followers }}</td>

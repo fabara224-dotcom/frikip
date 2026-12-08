@@ -31,6 +31,7 @@ class Pages
     public const AUTO = [
         '' => 'Manuel (l’équipe publie)', 'resume' => 'Résumé de toutes les compétitions',
         'competition' => 'Une compétition', 'equipe' => 'Une équipe',
+        'pronos' => 'Pronostics du jour (jeu gratuit, sans argent)',
     ];
 
     /** Résultats plus anciens que ça : on ne les publie plus (premier lancement, panne du robot). */
@@ -46,6 +47,10 @@ class Pages
         ['fpw-mercato', 'FPW Mercato', 'actu', '#7A3E9D', null, null, null, null, 'Transferts, rumeurs vérifiées et signatures.'],
         ['fpw-records', 'FPW Records & Stats', 'actu', '#B8860B', null, null, null, null, 'Records, chiffres fous et statistiques.'],
         ['fpw-foot-africain', 'FPW Foot Africain', 'actu', '#0B6E4F', null, null, null, null, 'Les talents et les compétitions du continent.'],
+        ['fpw-analyse-tactique', 'FPW Analyse tactique', 'actu', '#264653', null, null, null, null, 'Systèmes de jeu, pressing, rôles des joueurs : le football expliqué par des analystes.'],
+        ['fpw-analyse-video', 'FPW Analyse vidéo', 'actu', '#2A9D8F', null, null, null, null, 'Décortiquer une action, un but, un placement : le coin des analystes vidéo.'],
+        ['fpw-pronostics', 'FPW Pronostics', 'actu', '#FF7A00', 'pronos', null, null, null, 'Les grands matchs du jour : donne ton score exact en commentaire et compare avec la communauté. Jeu gratuit, sans argent.'],
+        ['fpw-pronos-ligue-1-pro', 'FPW Pronos Ligue 1 Pro', 'actu', '#CE1126', 'pronos', 'Ligue 1 Pro (Guinée)', null, 'Guinée', 'Les pronostics des matchs de la Ligue 1 Pro guinéenne. Jeu gratuit, sans argent.'],
         ['fpw-ldc', 'FPW Ligue des champions', 'competition', '#0B1F4B', 'competition', 'Ligue des champions', null, null, 'Scores, programme et classement de la Ligue des champions.'],
         ['fpw-europa', 'FPW Ligue Europa', 'competition', '#E86A10', 'competition', 'Ligue Europa', null, null, 'Scores et programme de la Ligue Europa.'],
         ['fpw-premier-league', 'FPW Premier League', 'competition', '#3D195B', 'competition', 'Premier League', null, null, 'Le championnat d’Angleterre en direct.'],
@@ -115,6 +120,34 @@ class Pages
     public static function isFanClub(object $page): bool
     {
         return in_array($page->kind, ['club', 'joueur'], true);
+    }
+
+    /** Petit symbole du coin de l'avatar : drapeau du pays, sinon un symbole selon le type de page. */
+    public static function badge(object $page): string
+    {
+        $iso = $page->country ? (\App\Terrain\Region::COUNTRIES[$page->country][0] ?? (self::OTHER_ISO[$page->country] ?? null)) : null;
+        if ($iso && in_array($page->kind, ['competition', 'selection'], true)) {
+            return self::flag($iso);
+        }
+
+        return match ($page->kind) {
+            'competition' => '🏆', 'selection' => '🌍', 'club' => '🏟️', 'joueur' => '⭐',
+            default => match (true) {
+                str_contains($page->slug, 'mercato') => '🔁', str_contains($page->slug, 'record') => '📊',
+                str_contains($page->slug, 'prono') => '🔮', str_contains($page->slug, 'analyse') => '📐',
+                str_contains($page->slug, 'africain') => '🌍', default => '⚽',
+            },
+        };
+    }
+
+    public const OTHER_ISO = ['France' => 'FR', 'Belgique' => 'BE', 'Portugal' => 'PT', 'Espagne' => 'ES', 'Italie' => 'IT', 'Allemagne' => 'DE',
+        'Turquie' => 'TR', 'Arabie saoudite' => 'SA', 'Pays-Bas' => 'NL', 'Algérie' => 'DZ', 'Tunisie' => 'TN', 'Égypte' => 'EG', 'Afrique du Sud' => 'ZA'];
+
+    public static function flag(string $iso): string
+    {
+        $iso = strtoupper($iso);
+
+        return mb_chr(0x1F1E6 + ord($iso[0]) - 65).mb_chr(0x1F1E6 + ord($iso[1]) - 65);
     }
 
     public static function initials(string $name): string
@@ -261,6 +294,7 @@ class Pages
             return ['posted' => 0, 'found' => 0, 'skipped' => 'API-Football n’est pas configuré (API_FOOTBALL_KEY).'];
         }
         try {
+            self::seed(); // nouvelles pages de départ ajoutées par une mise à jour
             self::syncCompetitions($scores);
         } catch (Throwable $e) {
             Log::warning('Pages : création des pages de championnat', ['error' => $e->getMessage()]);
@@ -347,6 +381,10 @@ class Pages
             return $n;
         }
 
+        if ($page->auto === 'pronos') {
+            return self::runPronos($page, $scores, $finished, $upcoming, $now, $yesterday, $morning);
+        }
+
         $mine = fn (array $m) => $page->auto === 'competition'
             ? self::same($m['competition_name'], (string) $page->competition)
             : (self::same($m['home'], (string) $page->team) || self::same($m['away'], (string) $page->team));
@@ -377,6 +415,43 @@ class Pages
                     $n += self::once($page, $ref, self::tableText($rows, $page));
                 }
             }
+        }
+
+        return $n;
+    }
+
+    /**
+     * Pronostics (jeu gratuit, sans argent) : le matin, les grands matchs du jour à pronostiquer en commentaire ;
+     * le lendemain matin, les vrais scores de ces matchs.
+     */
+    private static function runPronos(object $page, RealScores $scores, array $finished, array $upcoming, Carbon $now, string $yesterday, bool $morning): int
+    {
+        if (! $morning) {
+            return 0;
+        }
+        $n = 0;
+        $rank = array_flip(array_keys($scores->competitions()));
+        $in = fn (array $m) => ! $page->competition || self::same($m['competition_name'], (string) $page->competition);
+        $key = fn (string $date) => 'pages.pronos.'.$page->id.'.'.$date;
+
+        $picked = \Illuminate\Support\Facades\Cache::get($key($yesterday), []);
+        $done = array_values(array_filter($finished, fn ($m) => in_array($m['id'], $picked, true)));
+        if ($done) {
+            $lines = array_map(fn ($m) => "• {$m['home']} {$m['hs']} – {$m['as']} {$m['away']}", $done);
+            $n += self::once($page, 'pronos-res:'.$yesterday, "✅ Les vrais scores des pronos d’hier\n".implode("\n", $lines)
+                ."\n\nQui avait trouvé le score exact ? Dis-le en commentaire 👏");
+        }
+
+        $today = collect($upcoming)->filter($in)->sortBy(fn ($m) => [$rank[$m['league_id'] ?? 0] ?? 99, $m['ts']])->take(6)->values()->all();
+        if ($today) {
+            $tz = (string) config('terrain.timezone', 'Africa/Conakry');
+            $lines = array_map(fn ($m) => '• '.Carbon::createFromTimestamp($m['ts'], $tz)->format('H:i')."  {$m['home']} – {$m['away']} ({$m['competition_name']})", $today);
+            $made = self::once($page, 'pronos:'.$now->toDateString(), "🔮 Les pronos du jour".($page->competition ? ' · '.$page->competition : '')."\n".implode("\n", $lines)
+                ."\n\nÉcris tes scores exacts en commentaire, par exemple : « Horoya 2-1 Hafia ». Demain matin, on compare avec les vrais résultats !\n(Jeu gratuit, pour le plaisir : aucun pari, aucun argent.)");
+            if ($made) {
+                \Illuminate\Support\Facades\Cache::put($key($now->toDateString()), array_column($today, 'id'), 3 * 86400);
+            }
+            $n += $made;
         }
 
         return $n;

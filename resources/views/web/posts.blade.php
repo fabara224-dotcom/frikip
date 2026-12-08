@@ -62,7 +62,7 @@
       <header><b>{{ __('Pages à suivre') }}</b><a href="{{ route('pages') }}">{{ __('Voir tout') }} →</a></header>
       <div class="pg-strip-row">
         @foreach ($pgSuggest as $p)
-          <a class="pg-mini" href="{{ route('pages.show', $p->slug) }}"><span class="av pg-av" style="background:{{ $p->color }}">{{ \App\Terrain\Growth\Pages::initials($p->name) }}</span><b>{{ $p->name }}</b></a>
+          <a class="pg-mini" href="{{ route('pages.show', $p->slug) }}">@include('web.partials.page-avatar', ['page' => $p])<b>{{ $p->name }}</b></a>
         @endforeach
       </div>
     </section>
