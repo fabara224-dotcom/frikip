@@ -9,6 +9,7 @@
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
     <form method="POST" action="{{ route('admin.pages.seed') }}">@csrf<button class="btn sm">Créer les {{ count(P::PRESETS) }} pages de départ</button></form>
     <form method="POST" action="{{ route('admin.pages.run') }}">@csrf<button class="btn ghost sm">Lancer le robot des scores maintenant</button></form>
+    <a class="btn sm" href="{{ route('admin.pages.drafts') }}">Brouillons IA ({{ \App\Terrain\Growth\Drafts::counts()['brouillon'] ?? 0 }} à relire)</a>
     <a class="btn ghost sm" href="{{ route('pages') }}" target="_blank">Voir les pages publiques</a>
   </div>
   @unless ($apiOn)<div class="msg err">Le robot a besoin de la clé API-Football (variable <code>API_FOOTBALL_KEY</code>) : sans elle, seules vos publications à la main apparaissent.</div>@endunless

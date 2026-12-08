@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Media;
+use App\Terrain\Growth\Drafts;
 use App\Terrain\Growth\Pages;
 use App\Terrain\RealScores;
 use Illuminate\Http\RedirectResponse;
@@ -135,5 +136,82 @@ class AdminPagesController extends Controller
         $id = Pages::publish($page, $body !== '' ? $body : null, $photo);
 
         return back()->with('saved', 'Publié au nom de « '.$page->name.' ». ')->with('published', $id);
+    }
+
+    // ------------------------------------------------------------------ brouillons IA
+
+    public function drafts(Request $request): View
+    {
+        $tab = in_array($request->query('onglet'), ['brouillon', 'valide', 'publie', 'rejete'], true) ? $request->query('onglet') : 'brouillon';
+        $pageId = (int) $request->query('page');
+        $rows = DB::table('fpw_page_drafts')->where('status', $tab)->when($pageId, fn ($q) => $q->where('page_id', $pageId))
+            ->orderBy($tab === 'publie' ? 'published_at' : 'id', $tab === 'publie' ? 'desc' : 'asc')->paginate(30)->withQueryString();
+
+        return view('admin.pages-drafts', [
+            'tab' => $tab, 'rows' => $rows, 'counts' => Drafts::counts(), 'goal' => Drafts::goal(), 'perHour' => Drafts::perHour(),
+            'pages' => collect(Pages::all()), 'pageId' => $pageId, 'aiOn' => (bool) \App\Terrain\Growth\AiCoach::provider(),
+        ]);
+    }
+
+    public function draftsSettings(Request $request): RedirectResponse
+    {
+        $d = $request->validate(['add' => ['nullable', 'integer', 'min:0', 'max:2000'], 'per_hour' => ['required', 'integer', 'min:0', 'max:20']]);
+        if (! empty($d['add'])) {
+            Drafts::set('drafts_goal', Drafts::goal() + (int) $d['add']);
+        }
+        Drafts::set('drafts_per_hour', (int) $d['per_hour']);
+
+        return back()->with('saved', ! empty($d['add'])
+            ? "{$d['add']} brouillons demandés : le robot en prépare environ 40 par heure. Publication : {$d['per_hour']} par heure, de 7 h à 23 h, une fois validés."
+            : 'Rythme enregistré.');
+    }
+
+    public function draftsNow(): RedirectResponse
+    {
+        try {
+            $n = Drafts::generate(10);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['ai' => $e->getMessage()]);
+        }
+
+        return back()->with('saved', "{$n} brouillon(s) préparé(s).");
+    }
+
+    /** Valider, rejeter ou corriger un brouillon ; ou valider / rejeter une sélection. */
+    public function draftsAction(Request $request): RedirectResponse
+    {
+        // Bouton d'une seule ligne : « valider-12 », « rejeter-12 »…
+        if (preg_match('/^(valider|rejeter|remettre)-(\d+)$/', (string) $request->input('act'), $m)) {
+            $request->merge(['do' => $m[1], 'ids' => [(int) $m[2]]]);
+        }
+        $d = $request->validate([
+            'do' => ['required', 'in:valider,rejeter,remettre'], 'ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer'],
+            'body' => ['nullable', 'array'], 'body.*' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $n = 0;
+        foreach ($d['ids'] as $id) {
+            $row = DB::table('fpw_page_drafts')->where('id', $id)->whereIn('status', ['brouillon', 'valide', 'rejete'])->first();
+            if (! $row) {
+                continue;
+            }
+            $upd = ['updated_at' => now()];
+            $body = trim((string) ($d['body'][$id] ?? ''));
+            if ($body !== '') {
+                $upd['body'] = $body;
+            }
+            $upd += match ($d['do']) {
+                'valider' => ['status' => 'valide', 'validated_at' => now()],
+                'rejeter' => ['status' => 'rejete'],
+                'remettre' => ['status' => 'brouillon', 'validated_at' => null],
+            };
+            DB::table('fpw_page_drafts')->where('id', $id)->update($upd);
+            $n++;
+        }
+
+        return back()->with('saved', match ($d['do']) {
+            'valider' => "{$n} brouillon(s) validé(s) : ils seront publiés au rythme choisi.",
+            'rejeter' => "{$n} brouillon(s) rejeté(s).",
+            'remettre' => "{$n} brouillon(s) remis à relire.",
+        });
     }
 }
