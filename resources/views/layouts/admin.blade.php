@@ -31,6 +31,7 @@
             ['admin.evaluations', 'Évaluations', 'star', $count('support_requests', fn ($q) => $q->where('status', 'nouvelle'))],
             ['admin.evaluators', 'Évaluateurs', 'check', null],
             ['admin.missions', 'Missions sur place', 'stadium', $count('evaluation_missions', fn ($q) => $q->where('status', 'demande'))],
+            ['admin.pages', 'Pages FootProWorld', 'news', null],
             ['admin.funding', 'Collectes terrains', 'gift', $count('fund_proposals', fn ($q) => $q->where('status', 'nouvelle'))],
             ['admin.reports', 'Signalements', 'megaphone', null],
             ['admin.deletions', 'Suppressions', 'doc', $count('deletion_requests', fn ($q) => $q->where('status', 'nouvelle'))],

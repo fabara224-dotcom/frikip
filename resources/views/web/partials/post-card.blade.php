@@ -4,16 +4,19 @@
   $isLiked = isset($liked[$post->id]);
   $mine = $me && $me['id'] === $post->user_key;
   $when = \Illuminate\Support\Carbon::parse($post->created_at)->locale(app()->getLocale())->diffForHumans();
-  $profile = $post->athlete_id ? route('athletes.show', $post->athlete_id) : null;
+  $fpwPage = ! empty($post->page_id) ? \App\Terrain\Growth\Pages::find((int) $post->page_id) : null;
+  $profile = $fpwPage ? route('pages.show', $fpwPage->slug) : ($post->athlete_id ? route('athletes.show', $post->athlete_id) : null);
+  if ($fpwPage) { $initials = \App\Terrain\Growth\Pages::initials($fpwPage->name); }
   $shown = $comments[$post->id] ?? [];
   $full = $full ?? false;
 @endphp
 <article class="post" id="post-{{ $post->id }}">
   <header class="post-hd">
-    @if ($profile)<a href="{{ $profile }}" class="av">{{ $initials }}</a>@else<span class="av">{{ $initials }}</span>@endif
+    @if ($fpwPage)<a href="{{ $profile }}" class="av pg-av" style="background:{{ $fpwPage->color }}">{{ $initials }}</a>@elseif ($profile)<a href="{{ $profile }}" class="av">{{ $initials }}</a>@else<span class="av">{{ $initials }}</span>@endif
     <div class="post-who">
       @if ($profile)<a href="{{ $profile }}"><b>{{ $post->author_name }}</b></a>@else<b>{{ $post->author_name }}</b>@endif
-      <small>{{ $post->author_role === 'recruiter' ? __('Recruteur') : __('Joueur') }}@if ($post->country) · @td($post->country)@endif · <a href="{{ route('posts.show', $post->id) }}">{{ $when }}</a></small>
+      @if ($fpwPage)<span class="pg-badge" title="{{ __('Page tenue par l’équipe FootProWorld') }}"><x-ico name="check" />{{ __('Page FootProWorld') }}</span>@if (\App\Terrain\Growth\Pages::isFanClub($fpwPage))<span class="pg-badge off">{{ __('Fan club non officiel') }}</span>@endif @endif
+      <small>{{ $fpwPage ? __(\App\Terrain\Growth\Pages::KINDS[$fpwPage->kind] ?? 'Page') : ($post->author_role === 'recruiter' ? __('Recruteur') : __('Joueur')) }}@if ($post->country) · @td($post->country)@endif · <a href="{{ route('posts.show', $post->id) }}">{{ $when }}</a></small>
     </div>
     @if ($me)
       <details class="post-more">
@@ -28,7 +31,7 @@
       </details>
     @endif
   </header>
-  @if ($post->body)<p class="post-body">{{ $post->body }}</p>@endif
+  @if ($post->body)<p class="post-body" @if ($fpwPage) style="white-space:pre-line" @endif>{{ $post->body }}</p>@endif
   @if ($post->photo)
     <a class="post-photo" href="{{ asset($post->photo) }}" target="_blank" rel="noopener"><img src="{{ asset($post->photo) }}" alt="{{ __('Photo de :name', ['name' => $post->author_name]) }}" loading="lazy"></a>
   @endif

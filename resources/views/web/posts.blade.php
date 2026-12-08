@@ -53,6 +53,21 @@
     <a class="chip" href="{{ route('posts', ['onglet' => 'pays']) }}" @if ($tab === 'pays') aria-current="true" @endif>@td($country)</a>
   </nav>
 
+  @php
+    $pgFollow = $me ? \App\Terrain\Growth\Pages::follows($me['id']) : [];
+    $pgSuggest = collect(\App\Terrain\Growth\Pages::all())->filter(fn ($p) => $p->active && ! isset($pgFollow[$p->id]))->sortByDesc('followers')->take(10);
+  @endphp
+  @if ($pgSuggest->count())
+    <section class="pg-strip" aria-label="{{ __('Pages à suivre') }}">
+      <header><b>{{ __('Pages à suivre') }}</b><a href="{{ route('pages') }}">{{ __('Voir tout') }} →</a></header>
+      <div class="pg-strip-row">
+        @foreach ($pgSuggest as $p)
+          <a class="pg-mini" href="{{ route('pages.show', $p->slug) }}"><span class="av pg-av" style="background:{{ $p->color }}">{{ \App\Terrain\Growth\Pages::initials($p->name) }}</span><b>{{ $p->name }}</b></a>
+        @endforeach
+      </div>
+    </section>
+  @endif
+
   @forelse ($posts as $post)
     @include('web.partials.post-card', ['post' => $post])
   @empty

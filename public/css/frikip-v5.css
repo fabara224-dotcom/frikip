@@ -395,3 +395,28 @@ body .fm-q label.fm-opt span { flex: 1; }
 .cf-donors { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .cf-donors li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14.5px; } .cf-donors span { color: #0E7A37; font-weight: 800; }
 .cf-donors em { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+
+/* ---------- Pages FootProWorld (actu, compétitions, fan clubs non officiels) ---------- */
+.pg-av { color: #fff !important; font-weight: 800; letter-spacing: .02em; }
+.pg-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 800; color: #0E7A37; background: #E6F4EC; border-radius: 999px; padding: 1px 8px 1px 5px; margin-right: 4px; vertical-align: middle; }
+.pg-badge svg { width: 12px; height: 12px; }
+.pg-badge.off { color: #8A5A00; background: #FFF3D6; padding-left: 8px; }
+.post-who .pg-badge { margin: 2px 4px 2px 0; align-self: flex-start; width: max-content; max-width: 100%; }
+.pg-hero { padding: 18px 0 6px; } .pg-hero h1 { margin: 4px 0 8px; }
+.pg-h2 { font-size: 18px; margin: 22px 0 10px; }
+.pg-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.pg-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.pg-card .av { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 14px; text-decoration: none; }
+.pg-card .grow { flex: 1; min-width: 0; } .pg-card p { margin: 4px 0 0; font-size: 13px; color: var(--muted, #666); }
+.pg-card small { display: block; }
+.pg-head { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; padding: 18px; margin: 14px 0 8px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--pg, #1F7A4A); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.pg-head h1 { margin: 0 0 4px; font-size: clamp(22px, 5vw, 30px); }
+.pg-head .grow { flex: 1; min-width: 220px; } .pg-head p { margin: 6px 0 0; }
+.pg-av-lg { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; flex: none; }
+.pg-note { font-size: 12px; }
+.pg-strip { margin: 10px 0 14px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.pg-strip header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+.pg-strip-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.pg-mini { flex: none; width: 76px; text-align: center; text-decoration: none; color: inherit; }
+.pg-mini .av { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 4px; font-size: 15px; }
+.pg-mini b { display: block; font-size: 11px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
