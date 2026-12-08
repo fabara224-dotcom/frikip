@@ -3,61 +3,90 @@
 namespace App\Http\Controllers;
 
 use App\Terrain\DataSource;
-use App\Terrain\Growth\Pages;
-use Illuminate\Http\JsonResponse;
+use App\Terrain\Growth\Challenges;
+use App\Terrain\Growth\DemoSeed;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Throwable;
 
-/** Pages officielles FootProWorld : liste, page et ses publications, suivre. */
 class PageController extends Controller
 {
-    public function __construct(private DataSource $data)
+    public function home(DataSource $data, DemoSeed $seed, Challenges $challenges): View
     {
-    }
-
-    public function index(): View
-    {
-        $me = $this->data->user();
-        $pages = collect(Pages::all())->filter(fn ($p) => $p->active)->sortByDesc('followers')->values();
-
-        return view('web.pages', [
-            'groups' => $pages->groupBy('kind'),
-            'following' => $me ? Pages::follows($me['id']) : [],
-        ]);
-    }
-
-    public function show(string $slug): View
-    {
-        $page = collect(Pages::all())->first(fn ($p) => $p->slug === $slug && $p->active);
-        abort_unless($page, 404);
-        $me = $this->data->user();
-        $posts = DB::table('posts')->where('page_id', $page->id)->where('hidden', false)->orderByDesc('id')->paginate(15);
-        $ids = array_map(fn ($p) => $p->id, $posts->items());
-        $liked = $me && $ids ? DB::table('post_likes')->whereIn('post_id', $ids)->where('user_key', $me['id'])->pluck('post_id')->flip()->all() : [];
-        $comments = [];
-        foreach ($ids ? DB::table('post_comments')->whereIn('post_id', $ids)->orderByDesc('id')->get() : [] as $c) {
-            if (count($comments[$c->post_id] ?? []) < 2) {
-                $comments[$c->post_id][] = $c;
-            }
+        $seed->ensure();
+        $counters = ['players' => 0, 'clubs' => 0, 'trials' => 0];
+        $winner = null;
+        $events = collect();
+        try {
+            $athletes = $data->athletes([]);
+            $offers = $data->offers();
+            $counters = [
+                'players' => count($athletes) + DB::table('members')->where('role', 'athlete')->whereNotIn('athlete_id', array_column($athletes, 'id'))->count(),
+                'clubs' => DB::table('organizations')->count() + DB::table('members')->where('role', 'recruiter')->count(),
+                'trials' => array_sum(array_map(fn ($o) => count($o['candidates']), $offers)) + DB::table('event_registrations')->count(),
+            ];
+            $challenges->current();
+            $winner = $challenges->winners(1)[0] ?? null;
+            $events = DB::table('events')->where('date', '>=', today()->toDateString())->orderBy('date')->limit(3)->get();
+        } catch (Throwable) {
         }
 
-        return view('web.page', [
-            'page' => $page, 'posts' => $posts, 'liked' => $liked, 'comments' => array_map('array_reverse', $comments),
-            'isFollowing' => $me && isset(Pages::follows($me['id'])[$page->id]),
-        ]);
+        return view('pages.home', ['counters' => $counters, 'winner' => $winner, 'events' => $events]);
     }
 
-    public function follow(Request $request, string $slug): RedirectResponse|JsonResponse
+    public function privacy(): View
     {
-        $page = collect(Pages::all())->first(fn ($p) => $p->slug === $slug && $p->active);
-        abort_unless($page, 404);
-        $on = Pages::toggleFollow($page, $this->data->user()['id']);
-        if ($request->expectsJson()) {
-            return response()->json(['following' => $on, 'followers' => (int) DB::table('fpw_pages')->where('id', $page->id)->value('followers')]);
-        }
+        return view('pages.privacy');
+    }
 
-        return back()->with('status', $on ? __('Tu suis :name.', ['name' => $page->name]) : __('Tu ne suis plus :name.', ['name' => $page->name]));
+    public function terms(): View
+    {
+        return view('pages.terms');
+    }
+
+    public function childSafety(): View
+    {
+        return view('pages.child-safety');
+    }
+
+    public function support(): View
+    {
+        return view('pages.support');
+    }
+
+    /** Aide audio en langues nationales (enregistrements à déposer dans public/aide/<langue>/<page>.mp3). */
+    public function audioHelp(): View
+    {
+        return view('web.audio-help', ['langs' => self::AUDIO_LANGS, 'pages' => self::AUDIO_PAGES]);
+    }
+
+    public const AUDIO_LANGS = ['soussou' => 'Soussou', 'pular' => 'Pular', 'malinke' => 'Malinké', 'francais' => 'Français'];
+
+    public const AUDIO_PAGES = [
+        'inscription' => 'Créer mon compte', 'publier' => 'Publier une compilation', 'profil' => 'Bien remplir mon profil',
+        'securite' => 'Se protéger des arnaques', 'detections' => 'S’inscrire à une détection', 'messages' => 'Messages et appels',
+    ];
+
+    /** Mode économie de données (3G) : affiches seulement, vidéos lancées à la demande. */
+    public function lite(string $on): RedirectResponse
+    {
+        return redirect()->to(url()->previous() ?: route('feed'))->withCookie(cookie('terrain_lite', $on === '1' ? '1' : '0', 60 * 24 * 365));
+    }
+
+    /** Pays affiché (fil, classements, prix) pour un visiteur ; un membre change le sien dans son profil. */
+    public function country(string $country): RedirectResponse
+    {
+        abort_unless(isset(\App\Terrain\Region::COUNTRIES[$country]), 404);
+        app(\App\Terrain\Growth\Members::class)->setCountry($country);
+
+        return redirect()->to(url()->previous() ?: route('feed'))->withCookie(cookie('terrain_pays', $country, 60 * 24 * 365));
+    }
+
+    public function locale(string $locale): RedirectResponse
+    {
+        abort_unless(array_key_exists($locale, config('terrain.locales', [])), 404);
+
+        return redirect()->to(url()->previous() ?: route('home'))->withCookie(cookie('terrain_lang', $locale, 60 * 24 * 365));
     }
 }

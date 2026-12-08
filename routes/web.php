@@ -196,8 +196,8 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::get('/evaluations-sur-place', [\App\Http\Controllers\OnSiteEvaluationController::class, 'missionForm'])->name('missions.form');
     Route::post('/evaluations-sur-place', [\App\Http\Controllers\OnSiteEvaluationController::class, 'missionStore'])->middleware(Throttle::class.':5,1')->name('missions.store');
     // Pages officielles FootProWorld (actu, compétitions, fan clubs non officiels)
-    Route::get('/pages', [\App\Http\Controllers\PageController::class, 'index'])->name('pages');
-    Route::get('/pages/{slug}', [\App\Http\Controllers\PageController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('pages.show');
+    Route::get('/pages', [\App\Http\Controllers\FpwPageController::class, 'index'])->name('pages');
+    Route::get('/pages/{slug}', [\App\Http\Controllers\FpwPageController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('pages.show');
     // Collectes de fonds pour les terrains
     Route::get('/collectes', [\App\Http\Controllers\FundController::class, 'index'])->name('funding');
     Route::get('/collectes/proposer', [\App\Http\Controllers\FundController::class, 'proposeForm'])->name('funding.propose');
@@ -306,7 +306,7 @@ Route::middleware(SetLocale::class)->group(function () {
         Route::get('/paiement/retour/{ref}', [PaymentController::class, 'back'])->name('payments.return');
 
         // Dons (connexion requise) et espace des évaluateurs agréés
-        Route::post('/pages/{slug}/suivre', [\App\Http\Controllers\PageController::class, 'follow'])->where('slug', '[a-z0-9-]+')->middleware(Throttle::class.':60,1')->name('pages.follow');
+        Route::post('/pages/{slug}/suivre', [\App\Http\Controllers\FpwPageController::class, 'follow'])->where('slug', '[a-z0-9-]+')->middleware(Throttle::class.':60,1')->name('pages.follow');
         Route::post('/collectes/{slug}/don', [\App\Http\Controllers\FundController::class, 'donate'])->where('slug', '[a-z0-9-]+')->middleware(Throttle::class.':10,1')->name('funding.donate');
         Route::get('/evaluateur', [\App\Http\Controllers\OnSiteEvaluationController::class, 'dashboard'])->name('evaluator.dashboard');
         Route::get('/evaluateur/{type}/{subject}', [\App\Http\Controllers\OnSiteEvaluationController::class, 'form'])->whereIn('type', ['joueur', 'club', 'academie'])->name('evaluator.form');
