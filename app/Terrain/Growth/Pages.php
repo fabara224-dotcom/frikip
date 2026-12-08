@@ -188,18 +188,18 @@ class Pages
     /**
      * Publications automatiques des pages à partir des vrais scores.
      *
-     * @return array{posted: int, skipped: string|null}
+     * @return array{posted: int, found: int, skipped: string|null}
      */
     public static function run(RealScores $scores, ?Carbon $now = null): array
     {
         $tz = (string) config('terrain.timezone', 'Africa/Conakry');
         $now = ($now ?? now())->copy()->setTimezone($tz);
         if (! $scores->enabled()) {
-            return ['posted' => 0, 'skipped' => 'API-Football n’est pas configuré (API_FOOTBALL_KEY).'];
+            return ['posted' => 0, 'found' => 0, 'skipped' => 'API-Football n’est pas configuré (API_FOOTBALL_KEY).'];
         }
         $pages = array_filter(self::all(), fn ($p) => $p->active && $p->auto);
         if (! $pages) {
-            return ['posted' => 0, 'skipped' => 'Aucune page automatique active.'];
+            return ['posted' => 0, 'found' => 0, 'skipped' => 'Aucune page automatique active.'];
         }
 
         // Deux appels au plus (hier, aujourd'hui) : mis en cache par RealScores, partagés par toutes les pages.
@@ -222,7 +222,7 @@ class Pages
             }
         }
 
-        return ['posted' => $posted, 'skipped' => null];
+        return ['posted' => $posted, 'found' => count($matches), 'skipped' => null];
     }
 
     private static function runPage(object $page, RealScores $scores, array $finished, array $upcoming, Carbon $now, string $yesterday): int

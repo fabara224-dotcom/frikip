@@ -40,8 +40,15 @@ class AdminPagesController extends Controller
     public function run(RealScores $scores): RedirectResponse
     {
         $r = Pages::run($scores);
+        $msg = $r['skipped'] ?? "{$r['posted']} publication(s) automatique(s).";
+        if (! $r['skipped']) {
+            $msg .= ' '.$r['found'].' match(s) trouvé(s) hier et aujourd’hui dans les compétitions suivies.';
+        }
+        if ($err = $scores->lastError()) {
+            $msg .= ' Réponse d’API-Football : « '.$err.' »';
+        }
 
-        return back()->with('saved', $r['skipped'] ?? "{$r['posted']} publication(s) automatique(s).");
+        return back()->with('saved', $msg);
     }
 
     public function save(Request $request, ?int $id = null): RedirectResponse
