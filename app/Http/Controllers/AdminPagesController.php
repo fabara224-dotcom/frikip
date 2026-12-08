@@ -72,6 +72,9 @@ class AdminPagesController extends Controller
             'competition' => ['nullable', 'required_if:auto,competition', 'string', 'max:120'],
             'team' => ['nullable', 'required_if:auto,equipe', 'string', 'max:120'],
             'active' => ['nullable', 'boolean'],
+            'avatar' => ['nullable', 'file', 'max:4096', 'mimetypes:image/jpeg,image/png,image/webp'],
+            'cover' => ['nullable', 'file', 'max:6144', 'mimetypes:image/jpeg,image/png,image/webp'],
+            'remove_avatar' => ['nullable', 'boolean'], 'remove_cover' => ['nullable', 'boolean'],
         ], ['competition.required_if' => 'Choisis la compétition.', 'team.required_if' => 'Écris le nom de l’équipe (comme sur API-Football, en anglais).']);
 
         $row = [
@@ -82,6 +85,23 @@ class AdminPagesController extends Controller
             'team' => ($d['auto'] ?? '') === 'equipe' ? $d['team'] : null,
             'active' => $request->boolean('active', ! $page || $page->active), 'updated_at' => now(),
         ];
+        foreach (['avatar', 'cover'] as $f) {
+            if ($file = $request->file($f)) {
+                $dir = public_path('uploads/pages');
+                if (! is_dir($dir)) {
+                    mkdir($dir, 0755, true);
+                }
+                $name = Str::uuid().'.'.($file->guessExtension() ?: 'jpg');
+                $file->move($dir, $name);
+                $row[$f] = 'uploads/pages/'.$name;
+                Media::push($row[$f]);
+            } elseif ($request->boolean('remove_'.$f)) {
+                $row[$f] = null;
+            }
+            if ($page && array_key_exists($f, $row) && ! empty($page->{$f}) && $page->{$f} !== $row[$f]) {
+                Media::delete($page->{$f});
+            }
+        }
         // Un fan club se présente toujours comme non officiel.
         if (in_array($d['kind'], ['club', 'joueur'], true) && ! Str::contains(mb_strtolower((string) $row['description']), 'non officiel')) {
             $row['description'] = trim('Fan club non officiel. '.$row['description']);

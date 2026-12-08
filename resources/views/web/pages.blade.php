@@ -18,7 +18,7 @@
     <div class="pg-grid">
       @foreach ($groups[$kind] as $p)
         <article class="pg-card">
-          <a class="av pg-av" href="{{ route('pages.show', $p->slug) }}" style="background:{{ $p->color }}">{{ Pages::initials($p->name) }}</a>
+          @include('web.partials.page-avatar', ['page' => $p, 'href' => route('pages.show', $p->slug)])
           <div class="grow">
             <a href="{{ route('pages.show', $p->slug) }}"><b>{{ $p->name }}</b></a>
             <small class="meta">{{ trans_choice(':n abonné|:n abonnés', $p->followers, ['n' => $p->followers]) }}@if (Pages::isFanClub($p)) · {{ __('non officiel') }}@endif</small>

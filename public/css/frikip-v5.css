@@ -422,3 +422,11 @@ body .fm-q label.fm-opt span { flex: 1; }
 .pg-mini b { display: block; font-size: 11px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 .ab-tbl table { width: 100%; font-size: 13px; } .ab-tbl th, .ab-tbl td { padding: 8px 6px; } .ab-tbl td:nth-child(n+3), .ab-tbl th:nth-child(n+3) { text-align: center; white-space: nowrap; }
+.pg-av { position: relative; overflow: visible; }
+.pg-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.pg-badge-ico { position: absolute; right: -3px; bottom: -3px; font-size: 13px; line-height: 1; background: var(--surface, #fff); border-radius: 50%; padding: 2px; box-shadow: 0 0 0 1px var(--line, #ddd); }
+.pg-av-lg .pg-badge-ico { font-size: 20px; padding: 3px; }
+.pg-av-sm { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; vertical-align: middle; margin-right: 6px; }
+.pg-av-sm .pg-badge-ico { font-size: 10px; padding: 1px; }
+.pg-cover { height: 150px; border-radius: 18px 18px 0 0; background: center / cover no-repeat; margin-top: 14px; }
+.pg-head.has-cover { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }

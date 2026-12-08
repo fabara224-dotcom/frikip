@@ -6,8 +6,9 @@
 @section('content')
 @php use App\Terrain\Growth\Pages; @endphp
 <div class="page gut actu pg">
-  <header class="pg-head" style="--pg: {{ $page->color }}">
-    <span class="av pg-av pg-av-lg" style="background:{{ $page->color }}">{{ Pages::initials($page->name) }}</span>
+  @if (! empty($page->cover))<div class="pg-cover" style="background-image:url('{{ asset($page->cover) }}')"></div>@endif
+  <header class="pg-head @if (! empty($page->cover)) has-cover @endif" style="--pg: {{ $page->color }}">
+    @include('web.partials.page-avatar', ['page' => $page, 'size' => 'pg-av-lg'])
     <div class="grow">
       <h1>{{ $page->name }}</h1>
       <p class="pg-badges">

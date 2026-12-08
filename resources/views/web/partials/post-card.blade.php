@@ -12,7 +12,7 @@
 @endphp
 <article class="post" id="post-{{ $post->id }}">
   <header class="post-hd">
-    @if ($fpwPage)<a href="{{ $profile }}" class="av pg-av" style="background:{{ $fpwPage->color }}">{{ $initials }}</a>@elseif ($profile)<a href="{{ $profile }}" class="av">{{ $initials }}</a>@else<span class="av">{{ $initials }}</span>@endif
+    @if ($fpwPage)@include('web.partials.page-avatar', ['page' => $fpwPage, 'href' => $profile])@elseif ($profile)<a href="{{ $profile }}" class="av">{{ $initials }}</a>@else<span class="av">{{ $initials }}</span>@endif
     <div class="post-who">
       @if ($profile)<a href="{{ $profile }}"><b>{{ $post->author_name }}</b></a>@else<b>{{ $post->author_name }}</b>@endif
       @if ($fpwPage)<span class="pg-badge" title="{{ __('Page tenue par l’équipe FootProWorld') }}"><x-ico name="check" />{{ __('Page FootProWorld') }}</span>@if (\App\Terrain\Growth\Pages::isFanClub($fpwPage))<span class="pg-badge off">{{ __('Fan club non officiel') }}</span>@endif @endif
