@@ -197,6 +197,7 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::post('/evaluations-sur-place', [\App\Http\Controllers\OnSiteEvaluationController::class, 'missionStore'])->middleware(Throttle::class.':5,1')->name('missions.store');
     // Pages officielles FootProWorld (actu, compétitions, fan clubs non officiels)
     Route::get('/pages', [\App\Http\Controllers\FpwPageController::class, 'index'])->name('pages');
+    Route::get('/internationaux', [\App\Http\Controllers\FpwPageController::class, 'abroad'])->name('abroad');
     Route::get('/pages/{slug}', [\App\Http\Controllers\FpwPageController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('pages.show');
     // Collectes de fonds pour les terrains
     Route::get('/collectes', [\App\Http\Controllers\FundController::class, 'index'])->name('funding');

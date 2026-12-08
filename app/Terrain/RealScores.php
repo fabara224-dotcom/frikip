@@ -136,21 +136,27 @@ class RealScores
             return [];
         }
         $ids = array_values(array_filter(array_map('intval', explode(',', (string) config('terrain.api_football.leagues', '')))));
-        $country = (string) config('terrain.api_football.country', '');
-        $key = 'comps.'.md5(implode(',', $ids).'|'.$country);
+        $countries = self::nationalCountries();
+        $key = 'comps2.'.md5(implode(',', $ids).'|'.implode(',', $countries));
 
         // Un seul appel pour toutes les compétitions (l'offre gratuite limite aussi le nombre d'appels par minute).
-        $list = $this->cached($key, 86400, function () use ($ids, $country) {
+        $list = $this->cached($key, 86400, function () use ($ids, $countries) {
             $all = $this->call('/leagues', ['current' => 'true']);
             $out = [];
-            $national = null;
+            $national = []; // pays demandé => identifiant de son premier championnat
             foreach ($all as $row) {
                 $id = (int) ($row['league']['id'] ?? 0);
-                $isNational = $country !== '' && ($row['country']['name'] ?? '') === $country && ($row['league']['type'] ?? '') === 'League';
-                if ($isNational && $national === null) {
-                    $national = $id; // premier championnat du pays (division 1 en général)
+                $isNational = false;
+                if (($row['league']['type'] ?? '') === 'League') {
+                    foreach ($countries as $want) {
+                        if (! isset($national[$want]) && self::sameCountry($want, (string) ($row['country']['name'] ?? ''), (string) ($row['country']['code'] ?? ''))) {
+                            $national[$want] = $id; // premier championnat du pays (division 1 en général)
+                            $isNational = true;
+                            break;
+                        }
+                    }
                 }
-                if (! in_array($id, $ids, true) && ! ($isNational && $national === $id)) {
+                if (! in_array($id, $ids, true) && ! $isNational) {
                     continue;
                 }
                 $current = collect($row['seasons'] ?? [])->firstWhere('current', true) ?? collect($row['seasons'] ?? [])->last();
@@ -161,7 +167,9 @@ class RealScores
                     'season' => (int) ($current['year'] ?? date('Y')),
                     'logo' => (string) ($row['league']['logo'] ?? ''),
                     'country' => (string) ($row['country']['name'] ?? ''),
+                    'country_code' => strtoupper((string) ($row['country']['code'] ?? '')),
                     'flag' => (string) ($row['country']['flag'] ?? ''),
+                    'national' => $isNational,
                     'coverage' => [
                         'events' => (bool) ($cov['events'] ?? false),
                         'lineups' => (bool) ($cov['lineups'] ?? false),
@@ -169,10 +177,12 @@ class RealScores
                     ],
                 ];
             }
-            // Ordre : championnat national d'abord, puis l'ordre de API_FOOTBALL_LEAGUES
+            // Ordre : championnats nationaux (ordre de API_FOOTBALL_COUNTRY), puis l'ordre de API_FOOTBALL_LEAGUES
             $sorted = [];
-            if ($national !== null && isset($out[$national])) {
-                $sorted[$national] = $out[$national];
+            foreach ($national as $id) {
+                if (isset($out[$id])) {
+                    $sorted[$id] = $out[$id];
+                }
             }
             foreach ($ids as $id) {
                 if (isset($out[$id])) {
@@ -183,10 +193,10 @@ class RealScores
             return $sorted;
         });
 
-        // Nom lisible pour le championnat national (ex. « Ligue 1 Pro (Guinée) »)
+        // Nom lisible des championnats nationaux (ex. « Ligue 1 Pro (Guinée) », « Ligue 1 (Sénégal) »)
         foreach ($list as $id => $c) {
-            if (! isset(self::COMPETITIONS[$id]) && $c['country'] === 'Guinea') {
-                $list[$id]['name'] = 'Ligue 1 Pro (Guinée)';
+            if (! isset(self::COMPETITIONS[$id]) && ! empty($c['national'])) {
+                $list[$id]['name'] = self::nationalName($c);
             }
         }
         if ($s = (int) config('terrain.api_football.season')) {
@@ -196,6 +206,147 @@ class RealScores
         }
 
         return $list;
+    }
+
+    /** Pays dont on suit le championnat national (API_FOOTBALL_COUNTRY : noms anglais ou codes, séparés par des virgules). */
+    public static function nationalCountries(): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) config('terrain.api_football.country', '')))));
+    }
+
+    /** Nom français d'un pays à partir de son code (GN, SN…) ou de son nom anglais chez API-Football. */
+    public static function frenchCountry(string $code, string $english = ''): string
+    {
+        return Region::byIso($code) ?? (self::ENGLISH[$english] ?? $english);
+    }
+
+    /** Quelques noms de pays chez API-Football → français. */
+    public const ENGLISH = [
+        'Guinea' => 'Guinée', 'Senegal' => 'Sénégal', 'Ivory-Coast' => "Côte d'Ivoire", 'Ivory Coast' => "Côte d'Ivoire", 'Mali' => 'Mali',
+        'Burkina-Faso' => 'Burkina Faso', 'Burkina Faso' => 'Burkina Faso', 'Benin' => 'Bénin', 'Togo' => 'Togo', 'Ghana' => 'Ghana',
+        'Nigeria' => 'Nigeria', 'Niger' => 'Niger', 'Cameroon' => 'Cameroun', 'Morocco' => 'Maroc', 'Algeria' => 'Algérie',
+        'Tunisia' => 'Tunisie', 'Egypt' => 'Égypte', 'South-Africa' => 'Afrique du Sud', 'South Africa' => 'Afrique du Sud',
+        'Congo-DR' => 'RDC', 'Congo DR' => 'RDC', 'Gambia' => 'Gambie', 'Sierra-Leone' => 'Sierra Leone', 'Liberia' => 'Libéria',
+        'Mauritania' => 'Mauritanie', 'Cape-Verde' => 'Cap-Vert', 'Cape Verde Islands' => 'Cap-Vert', 'Guinea-Bissau' => 'Guinée-Bissau',
+        'France' => 'France', 'Belgium' => 'Belgique', 'Portugal' => 'Portugal', 'Spain' => 'Espagne', 'England' => 'Angleterre',
+        'Italy' => 'Italie', 'Germany' => 'Allemagne', 'Turkey' => 'Turquie', 'Saudi-Arabia' => 'Arabie saoudite', 'Netherlands' => 'Pays-Bas',
+    ];
+
+    private static function nationalName(array $c): string
+    {
+        if (($c['country_code'] ?? '') === 'GN' || $c['country'] === 'Guinea') {
+            return 'Ligue 1 Pro (Guinée)';
+        }
+
+        return trim(preg_replace('/\s+/', ' ', (string) ($c['raw_name'] ?? $c['name']))).' ('.self::frenchCountry((string) ($c['country_code'] ?? ''), $c['country']).')';
+    }
+
+    private static function sameCountry(string $want, string $name, string $code): bool
+    {
+        $norm = fn ($v) => strtolower(preg_replace('/[^a-z]/i', '', $v));
+
+        return strcasecmp($want, $code) === 0 || $norm($want) === $norm($name);
+    }
+
+    /** Nom affiché d'une compétition (le même partout : pages, matchs, robot). */
+    private function competitionName(int $leagueId, array $f): string
+    {
+        static $names = null;
+        if ($names === null) {
+            $names = [];
+            foreach ($this->competitions() as $id => $c) {
+                $names[$id] = $c['name'];
+            }
+        }
+
+        return $names[$leagueId] ?? self::COMPETITIONS[$leagueId]
+            ?? ((($f['league']['country'] ?? '') === 'Guinea') ? 'Ligue 1 Pro (Guinée)' : (string) ($f['league']['name'] ?? ''));
+    }
+
+    /**
+     * Détail complet (buts, passeurs, cartons, compositions) de plusieurs matchs terminés, 20 par appel.
+     * Un match terminé ne change plus : il est gardé 30 jours.
+     *
+     * @param  list<string>  $ids  identifiants « api-123 »
+     * @return array<string, array> identifiant => réponse brute d'API-Football
+     */
+    public function details(array $ids, int $maxCalls = 2): array
+    {
+        $out = [];
+        $missing = [];
+        foreach (array_unique($ids) as $id) {
+            if (! preg_match('/^api-(\d+)$/', $id, $mm)) {
+                continue;
+            }
+            $hit = Cache::get("terrain.real.detail.{$mm[1]}");
+            if ($hit !== null) {
+                $out[$id] = $hit;
+            } else {
+                $missing[] = $mm[1];
+            }
+        }
+        foreach (array_slice(array_chunk($missing, 20), 0, $maxCalls) as $chunk) {
+            try {
+                foreach ($this->call('/fixtures', ['ids' => implode('-', $chunk), 'timezone' => $this->tz()]) as $f) {
+                    $fid = (string) ($f['fixture']['id'] ?? '');
+                    if ($fid === '') {
+                        continue;
+                    }
+                    if (in_array($f['fixture']['status']['short'] ?? '', self::DONE, true)) {
+                        Cache::put("terrain.real.detail.{$fid}", $f, 30 * 86400);
+                    }
+                    $out['api-'.$fid] = $f;
+                }
+            } catch (Throwable $e) {
+                Log::warning('API-Football (détail des matchs)', ['error' => $e->getMessage()]);
+                Cache::put('terrain.real.error', $e->getMessage(), 600);
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Convertit une réponse brute (détail) au format du site. */
+    public function mapRaw(array $f): array
+    {
+        return $this->map($f);
+    }
+
+    /** Équipe nationale d'un pays (nom anglais ou code) : identifiant API-Football, gardé 30 jours. */
+    public function nationalTeam(string $country): ?array
+    {
+        $rows = $this->cached('natteam.'.md5($country), 30 * 86400, fn () => $this->call('/teams', ['search' => self::SEARCH[$country] ?? $country]));
+        foreach ($rows as $r) {
+            if (! empty($r['team']['national']) && (strcasecmp((string) $r['team']['name'], self::SEARCH[$country] ?? $country) === 0
+                || strcasecmp((string) ($r['team']['country'] ?? ''), self::SEARCH[$country] ?? $country) === 0)) {
+                return ['id' => (int) $r['team']['id'], 'name' => (string) $r['team']['name'], 'logo' => (string) ($r['team']['logo'] ?? '')];
+            }
+        }
+
+        return null;
+    }
+
+    /** Code pays → nom de l'équipe nationale chez API-Football. */
+    public const SEARCH = [
+        'GN' => 'Guinea', 'SN' => 'Senegal', 'CI' => 'Ivory Coast', 'ML' => 'Mali', 'BF' => 'Burkina Faso', 'BJ' => 'Benin',
+        'TG' => 'Togo', 'GH' => 'Ghana', 'NG' => 'Nigeria', 'NE' => 'Niger', 'CM' => 'Cameroon', 'MA' => 'Morocco', 'CD' => 'Congo DR',
+        'GM' => 'Gambia', 'SL' => 'Sierra Leone', 'LR' => 'Liberia', 'MR' => 'Mauritania', 'CV' => 'Cape Verde Islands', 'GW' => 'Guinea-Bissau',
+        'DZ' => 'Algeria', 'TN' => 'Tunisia', 'EG' => 'Egypt', 'ZA' => 'South Africa',
+    ];
+
+    /** Joueurs de l'effectif actuel d'une équipe nationale (gardé 7 jours). @return array<int, string> id => nom */
+    public function squad(int $teamId): array
+    {
+        $rows = $this->cached("squad.{$teamId}", 7 * 86400, fn () => $this->call('/players/squads', ['team' => $teamId]));
+        $out = [];
+        foreach ($rows[0]['players'] ?? [] as $p) {
+            if (! empty($p['id'])) {
+                $out[(int) $p['id']] = (string) ($p['name'] ?? '');
+            }
+        }
+
+        return $out;
     }
 
     public function competition(int $id): ?array
@@ -465,8 +616,7 @@ class RealScores
             ];
         }
 
-        $compName = self::COMPETITIONS[$leagueId]
-            ?? ((($f['league']['country'] ?? '') === 'Guinea') ? 'Ligue 1 Pro (Guinée)' : (string) ($f['league']['name'] ?? ''));
+        $compName = $this->competitionName($leagueId, $f);
         $round = (string) ($f['league']['round'] ?? '');
         $round = preg_replace(['/^Regular Season - /', '/^League Stage - /', '/^Group Stage - /'], ['J', 'J', 'J'], $round);
 

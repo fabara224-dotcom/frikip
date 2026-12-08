@@ -186,7 +186,10 @@ return [
         // 78 Bundesliga, 61 Ligue 1 (France), 12 Ligue des champions CAF, 3 Ligue Europa, 6 CAN, 1 Coupe du monde
         'leagues' => env('API_FOOTBALL_LEAGUES', '2,39,140,135,78,61,12'),
         // Championnat national ajouté automatiquement (nom du pays en anglais, vide pour aucun)
+        // Plusieurs pays possibles, séparés par des virgules (codes ou noms anglais) : GN,SN,CI,ML,CM,MA,NG,GH
         'country' => env('API_FOOTBALL_COUNTRY', 'Guinea'),
+        // Sélections dont on suit les internationaux à l'étranger (codes pays) : GN,SN,CI,ML…
+        'nations' => env('API_FOOTBALL_NATIONS', 'GN'),
         'season' => env('API_FOOTBALL_SEASON', ''),   // vide = saison en cours de chaque compétition
         'live_ttl' => (int) env('API_FOOTBALL_LIVE_TTL', 60),    // secondes entre deux mises à jour du direct
         'idle_ttl' => (int) env('API_FOOTBALL_IDLE_TTL', 900),   // secondes entre deux mises à jour des matchs du jour
