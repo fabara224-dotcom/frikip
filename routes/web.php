@@ -412,6 +412,10 @@ Route::middleware(SetLocale::class)->group(function () {
         Route::post('/pages/depart', [\App\Http\Controllers\AdminPagesController::class, 'seed'])->name('pages.seed');
         Route::post('/pages/robot', [\App\Http\Controllers\AdminPagesController::class, 'run'])->name('pages.run');
         Route::post('/pages/publier', [\App\Http\Controllers\AdminPagesController::class, 'publish'])->name('pages.publish');
+        Route::get('/pages/brouillons', [\App\Http\Controllers\AdminPagesController::class, 'drafts'])->name('pages.drafts');
+        Route::post('/pages/brouillons/reglages', [\App\Http\Controllers\AdminPagesController::class, 'draftsSettings'])->name('pages.drafts.settings');
+        Route::post('/pages/brouillons/maintenant', [\App\Http\Controllers\AdminPagesController::class, 'draftsNow'])->name('pages.drafts.now');
+        Route::post('/pages/brouillons/action', [\App\Http\Controllers\AdminPagesController::class, 'draftsAction'])->name('pages.drafts.action');
         Route::post('/pages/{id}', [\App\Http\Controllers\AdminPagesController::class, 'save'])->whereNumber('id')->name('pages.update');
         Route::post('/pages/{id}/activer', [\App\Http\Controllers\AdminPagesController::class, 'toggle'])->whereNumber('id')->name('pages.toggle');
         Route::get('/collectes', [\App\Http\Controllers\AdminFundController::class, 'index'])->name('funding');

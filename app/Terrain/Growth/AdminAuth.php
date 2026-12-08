@@ -21,7 +21,7 @@ class AdminAuth
     public const ADMIN_ONLY = [
         'admin.algorithm*', 'admin.payments*', 'admin.ads*', 'admin.media.settings', 'admin.broadcasters*', 'admin.admins*', 'admin.montages*',
         'admin.partners*', 'admin.deletions', 'admin.update', 'admin.funding*', 'admin.evaluators*', 'admin.evaluations.withdraw',
-        'admin.pages.seed', 'admin.pages.store', 'admin.pages.update', 'admin.pages.toggle',
+        'admin.pages.seed', 'admin.pages.store', 'admin.pages.update', 'admin.pages.toggle', 'admin.pages.drafts.settings', 'admin.pages.drafts.now',
     ];
 
     private ?object $me = null;

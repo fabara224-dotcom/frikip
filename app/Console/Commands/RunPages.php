@@ -23,6 +23,8 @@ class RunPages extends Command
             $this->warn($r['skipped']);
         }
         $this->info("{$r['posted']} publication(s) automatique(s).");
+        $d = \App\Terrain\Growth\Drafts::tick();
+        $this->info("Brouillons IA : {$d['made']} préparé(s), {$d['published']} publié(s).".($d['error'] ? ' Erreur : '.$d['error'] : ''));
 
         return self::SUCCESS;
     }
