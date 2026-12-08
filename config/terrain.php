@@ -190,6 +190,8 @@ return [
         'country' => env('API_FOOTBALL_COUNTRY', 'Guinea'),
         // Sélections dont on suit les internationaux à l'étranger (codes pays) : GN,SN,CI,ML…
         'nations' => env('API_FOOTBALL_NATIONS', 'GN'),
+        // Offre gratuite : nombre de matchs dont on demande le détail (buteurs, cartons) à chaque passage du robot
+        'details_per_run' => (int) env('API_FOOTBALL_DETAILS_PER_RUN', 4),
         'season' => env('API_FOOTBALL_SEASON', ''),   // vide = saison en cours de chaque compétition
         'live_ttl' => (int) env('API_FOOTBALL_LIVE_TTL', 60),    // secondes entre deux mises à jour du direct
         'idle_ttl' => (int) env('API_FOOTBALL_IDLE_TTL', 900),   // secondes entre deux mises à jour des matchs du jour

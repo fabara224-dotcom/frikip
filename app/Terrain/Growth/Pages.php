@@ -83,6 +83,9 @@ class Pages
 
     private static int $tables = 0;
 
+    /** @var array<string, bool> matchs dont on a le détail (buteurs, cartons) pendant ce passage */
+    private static array $detailed = [];
+
     // ------------------------------------------------------------------ lecture
 
     /** @return array<int, object> toutes les pages, par identifiant */
@@ -282,7 +285,11 @@ class Pages
         usort($upcoming, fn ($a, $b) => $a['ts'] <=> $b['ts']);
 
         // Détail des matchs terminés (buteurs, cartons, compositions) : 20 matchs par appel, gardé 30 jours.
-        $raw = $scores->details(array_column($finished, 'id'));
+        // Priorité : championnats nationaux puis l'ordre des réglages, les plus récents d'abord.
+        $rank = array_flip(array_keys($scores->competitions()));
+        $wanted = collect($finished)->sortBy(fn ($m) => [$rank[$m['league_id'] ?? 0] ?? 99, -$m['ts']])->pluck('id')->all();
+        $raw = $scores->details($wanted);
+        self::$detailed = array_fill_keys(array_keys($raw), true);
         foreach ($finished as $i => $m) {
             if (isset($raw[$m['id']])) {
                 $finished[$i] = array_merge($m, ['events' => $scores->mapRaw($raw[$m['id']])['events']]);
@@ -345,6 +352,12 @@ class Pages
             : (self::same($m['home'], (string) $page->team) || self::same($m['away'], (string) $page->team));
 
         foreach (array_filter($finished, $mine) as $m) {
+            // Offre gratuite : le détail arrive quelques matchs à la fois. On attend jusqu'à 6 h pour publier
+            // le score avec les buteurs ; après, on publie le score seul.
+            if (! isset(self::$detailed[$m['id']]) && \Illuminate\Support\Facades\Cache::has('terrain.real.no_ids')
+                && $m['ts'] > $now->getTimestamp() - 8 * 3600) {
+                continue;
+            }
             $n += self::once($page, 'res:'.$m['id'], self::resultText($m, $page));
         }
         $today = array_values(array_filter($upcoming, $mine));
