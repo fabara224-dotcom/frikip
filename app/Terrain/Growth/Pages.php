@@ -202,6 +202,9 @@ class Pages
             return ['posted' => 0, 'found' => 0, 'skipped' => 'Aucune page automatique active.'];
         }
 
+        // Références restées sans publication (publication ratée) : on les libère pour réessayer.
+        DB::table('fpw_page_autoposts')->whereNull('post_id')->where('created_at', '<', now()->subMinutes(5))->delete();
+
         // Deux appels au plus (hier, aujourd'hui) : mis en cache par RealScores, partagés par toutes les pages.
         $yesterday = $now->copy()->subDay()->toDateString();
         $matches = array_merge($scores->day($yesterday), $scores->today());
@@ -214,15 +217,20 @@ class Pages
         usort($upcoming, fn ($a, $b) => $a['ts'] <=> $b['ts']);
 
         $posted = 0;
+        $errors = [];
         foreach ($pages as $page) {
             try {
                 $posted += self::runPage($page, $scores, $finished, $upcoming, $now, $yesterday);
             } catch (Throwable $e) {
                 Log::warning('Robot des pages', ['page' => $page->slug, 'error' => $e->getMessage()]);
+                $errors[] = $page->name.' : '.Str::limit($e->getMessage(), 160);
             }
         }
+        $byStatus = array_count_values(array_column($matches, 'status'));
 
-        return ['posted' => $posted, 'found' => count($matches), 'skipped' => null];
+        return ['posted' => $posted, 'found' => count($matches), 'skipped' => null, 'errors' => array_slice($errors, 0, 2),
+            'detail' => sprintf('%d terminé(s) dans les dernières 36 h, %d à venir aujourd’hui, %d en cours', count($finished), count($upcoming), $byStatus['live'] ?? 0),
+            'competitions' => array_values(array_unique(array_column($matches, 'competition_name')))];
     }
 
     private static function runPage(object $page, RealScores $scores, array $finished, array $upcoming, Carbon $now, string $yesterday): int
@@ -278,7 +286,13 @@ class Pages
         if (! $inserted) {
             return 0;
         }
-        $postId = self::publish($page, $body);
+        try {
+            $postId = self::publish($page, $body);
+        } catch (Throwable $e) {
+            // Publication ratée : on retire la référence pour réessayer au prochain passage.
+            DB::table('fpw_page_autoposts')->where('page_id', $page->id)->where('ref', $ref)->delete();
+            throw $e;
+        }
         DB::table('fpw_page_autoposts')->where('page_id', $page->id)->where('ref', $ref)->update(['post_id' => $postId]);
 
         return 1;
