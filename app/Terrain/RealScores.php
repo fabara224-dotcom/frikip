@@ -137,25 +137,34 @@ class RealScores
         }
         $ids = array_values(array_filter(array_map('intval', explode(',', (string) config('terrain.api_football.leagues', '')))));
         $countries = self::nationalCountries();
-        $key = 'comps2.'.md5(implode(',', $ids).'|'.implode(',', $countries));
+        $key = 'comps3.'.md5(implode(',', $ids).'|'.implode(',', $countries));
 
         // Un seul appel pour toutes les compétitions (l'offre gratuite limite aussi le nombre d'appels par minute).
         $list = $this->cached($key, 86400, function () use ($ids, $countries) {
             $all = $this->call('/leagues', ['current' => 'true']);
             $out = [];
-            $national = []; // pays demandé => identifiant de son premier championnat
+            // Pays demandé => son championnat de 1re division (le nom le plus « élite » parmi ses championnats).
+            $national = [];
+            $best = [];
             foreach ($all as $row) {
-                $id = (int) ($row['league']['id'] ?? 0);
-                $isNational = false;
-                if (($row['league']['type'] ?? '') === 'League') {
-                    foreach ($countries as $want) {
-                        if (! isset($national[$want]) && self::sameCountry($want, (string) ($row['country']['name'] ?? ''), (string) ($row['country']['code'] ?? ''))) {
-                            $national[$want] = $id; // premier championnat du pays (division 1 en général)
-                            $isNational = true;
-                            break;
+                if (($row['league']['type'] ?? '') !== 'League') {
+                    continue;
+                }
+                foreach ($countries as $want) {
+                    if (self::sameCountry($want, (string) ($row['country']['name'] ?? ''), (string) ($row['country']['code'] ?? ''))) {
+                        $score = self::topDivisionScore((string) ($row['league']['name'] ?? ''));
+                        if (! isset($best[$want]) || $score > $best[$want]) {
+                            $best[$want] = $score;
+                            $national[$want] = (int) $row['league']['id'];
                         }
+                        break;
                     }
                 }
+            }
+            $nationalIds = array_flip($national);
+            foreach ($all as $row) {
+                $id = (int) ($row['league']['id'] ?? 0);
+                $isNational = isset($nationalIds[$id]);
                 if (! in_array($id, $ids, true) && ! $isNational) {
                     continue;
                 }
@@ -241,6 +250,25 @@ class RealScores
         return trim(preg_replace('/\s+/', ' ', (string) ($c['raw_name'] ?? $c['name']))).' ('.self::frenchCountry((string) ($c['country_code'] ?? ''), $c['country']).')';
     }
 
+    /** Plus le nom ressemble à une 1re division, plus le score est haut (Ghana : Premier League plutôt que Division One). */
+    private static function topDivisionScore(string $name): int
+    {
+        $n = strtolower($name);
+        $score = 0;
+        foreach (['premier' => 3, 'ligue 1' => 3, 'pro league' => 3, 'professional' => 2, 'elite' => 2, 'super' => 2, 'primera' => 2, 'npfl' => 3, 'botola' => 3, 'mtn' => 1] as $k => $v) {
+            if (str_contains($n, $k)) {
+                $score += $v;
+            }
+        }
+        foreach (['division one', 'division 1', 'ligue 2', 'second', '2', 'reserve', 'women', 'féminine', 'u2', 'u1', 'youth', 'cup'] as $k) {
+            if (str_contains($n, $k)) {
+                $score -= 3;
+            }
+        }
+
+        return $score;
+    }
+
     private static function sameCountry(string $want, string $name, string $code): bool
     {
         $norm = fn ($v) => strtolower(preg_replace('/[^a-z]/i', '', $v));
@@ -285,9 +313,15 @@ class RealScores
                 $missing[] = $mm[1];
             }
         }
-        foreach (array_slice(array_chunk($missing, 20), 0, $maxCalls) as $chunk) {
+        // L'offre gratuite refuse « ids » (plusieurs matchs par appel) : on demande alors match par match,
+        // quelques-uns par passage seulement pour ménager le quota (100 appels par jour).
+        $single = Cache::has('terrain.real.no_ids');
+        $chunks = $single ? array_map(fn ($id) => [$id], array_slice($missing, 0, (int) config('terrain.api_football.details_per_run', 4)))
+            : array_slice(array_chunk($missing, 20), 0, $maxCalls);
+        foreach ($chunks as $chunk) {
             try {
-                foreach ($this->call('/fixtures', ['ids' => implode('-', $chunk), 'timezone' => $this->tz()]) as $f) {
+                $query = count($chunk) === 1 && $single ? ['id' => $chunk[0]] : ['ids' => implode('-', $chunk)];
+                foreach ($this->call('/fixtures', $query + ['timezone' => $this->tz()]) as $f) {
                     $fid = (string) ($f['fixture']['id'] ?? '');
                     if ($fid === '') {
                         continue;
@@ -298,6 +332,11 @@ class RealScores
                     $out['api-'.$fid] = $f;
                 }
             } catch (Throwable $e) {
+                if (! $single && stripos($e->getMessage(), 'ids') !== false) {
+                    Cache::put('terrain.real.no_ids', 1, 86400);
+
+                    return $out + $this->details(array_map(fn ($i) => 'api-'.$i, $missing), $maxCalls);
+                }
                 Log::warning('API-Football (détail des matchs)', ['error' => $e->getMessage()]);
                 Cache::put('terrain.real.error', $e->getMessage(), 600);
                 break;
