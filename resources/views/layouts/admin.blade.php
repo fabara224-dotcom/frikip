@@ -61,7 +61,7 @@
 <body class="adminbody">
 <div class="adm">
   <aside class="adm-side" id="adm-side">
-    <a class="adm-logo" href="{{ route('admin.index') }}" aria-label="{{ $app }} – espace admin"><img src="{{ asset('brand/logo-blanc.svg') }}" alt="{{ $app }}" width="104" height="28"><span>Admin</span></a>
+    <a class="adm-logo" href="{{ route('admin.index') }}" aria-label="{{ $app }} – espace admin"><b style="color:#fff;font-size:19px;font-weight:900;letter-spacing:-.01em">FootPro<span style="color:#6BE34B">World</span></b><span>Admin</span></a>
     <nav aria-label="Espace admin">
       @foreach ($sections as $title => $items)
         <div class="adm-group">
